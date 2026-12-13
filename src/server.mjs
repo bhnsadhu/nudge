@@ -16,7 +16,7 @@ function staticFiles() {
   for (const [name, type] of Object.entries({
     'index.html': 'text/html', 'style.css': 'text/css', 'app.js': 'text/javascript',
     'home.html': 'text/html', 'home.js': 'text/javascript', 'home.css': 'text/css',
-    'mark.svg': 'image/svg+xml', 'robots.txt': 'text/plain',
+    'wave.svg': 'image/svg+xml', 'mark.svg': 'image/svg+xml', 'robots.txt': 'text/plain',
   })) {
     const body = readFileSync(new URL('../public/' + name, import.meta.url));
     const path = name === 'index.html' ? '/setup' : name === 'home.html' ? '/' : '/' + name;

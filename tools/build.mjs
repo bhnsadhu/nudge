@@ -8,7 +8,7 @@ const root = fileURLToPath(new URL('../public/', import.meta.url));
 const font = fileURLToPath(import.meta.resolve('@fontsource-variable/inter/files/inter-latin-standard-normal.woff2'));
 mkdirSync(dist, { recursive: true });
 copyFileSync(join(root, 'home.html'), join(dist, 'index.html'));
-for (const name of ['home.js', 'home.css', 'mark.svg']) copyFileSync(join(root, name), join(dist, name));
+for (const name of ['home.js', 'home.css', 'wave.svg', 'mark.svg']) copyFileSync(join(root, name), join(dist, name));
 copyFileSync(font, join(dist, 'inter.woff2'));
 copyFileSync(join(dirname(font), '..', 'LICENSE'), join(dist, 'inter-license.txt'));
 const robots = readFileSync(join(root, 'robots.txt'), 'utf8')

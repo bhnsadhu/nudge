@@ -30,7 +30,9 @@ document.addEventListener('click', e => { if (!e.target.closest('#menu')) menu(f
 document.addEventListener('keydown', e => { if (e.key === 'Escape') menu(false); });
 
 const apps = {
-  imessage: ['iMessage', '482135 ', 'Reply with 482135, a space, then 1 or 2.'],
+  ntfy: ['ntfy', '', 'Open the session on your laptop.'],
+  mail: ['Email', '', 'Open the session on your laptop.'],
+  imessage: ['iMessage', '482135 ', 'Send 482135, a space, then 1 or 2.'],
   slack: ['Slack', 'P-D5B701 ', 'Reply in the thread or start a DM with P-D5B701.'],
   discord: ['Discord', '', 'Use Reply and keep the bot mention on.'],
   telegram: ['Telegram', '', 'Tap a choice to send your answer.'],
@@ -41,14 +43,27 @@ const board = document.querySelector('.board');
 const choices = [...document.querySelectorAll('[data-answer]')];
 const buttons = [...document.querySelectorAll('[data-app]')];
 
+const descriptions = {
+  imessage: 'Answer in Messages using the code in your chat. Requires a Mac.',
+  slack: 'Reply in a private bot thread or start a DM with the request code.',
+  discord: 'Use Reply in a private channel and keep the bot mention on.',
+  telegram: 'Tap a choice or reply to the exact question in your bot chat.',
+  mail: 'Send reminders from Apple Mail on a Mac to any inbox. Answer on your computer.',
+  ntfy: 'Get push reminders on iPhone or Android. Answer on your computer.',
+};
+const alertOnly = () => ['mail', 'ntfy'].includes(current);
+
 function render(answer) {
   const [name, prefix, tip] = apps[current];
   const done = Boolean(answer);
+  el('app-note').textContent = descriptions[current];
+  el('delivery').textContent = done ? 'Reply received from ' + name : (reminder ? 'Reminder' : 'Question') + ' sent to ' + name;
   board.classList.toggle('done', done);
   el('demo').dataset.kind = current;
   for (const button of buttons) button.setAttribute('aria-pressed', button.dataset.app === current);
   el('channel-name').textContent = name;
   document.querySelector('.channel use').setAttribute('href', '#' + current);
+  el('question').disabled = alertOnly();
   el('question').setAttribute('aria-pressed', !reminder);
   el('reminder').setAttribute('aria-pressed', reminder);
   el('prompt').textContent = reminder ? 'Your tool needs permission.' : 'Which payment method should appear first?';
@@ -58,7 +73,7 @@ function render(answer) {
   el('receipt').hidden = !done;
   el('progress').textContent = done ? 'Working again' : reminder ? 'Waiting for permission' : 'Waiting for input';
   el('work').querySelector('use').setAttribute('href', done ? '#check' : '#dot');
-  el('work').lastChild.textContent = done ? ' Set ' + answer + ' as default' : reminder ? ' Waiting on laptop' : ' Choose a default payment method';
+  el('work').lastChild.textContent = done ? ' Set ' + answer + ' as default' : reminder ? ' Waiting on laptop' : ' Choose a payment method';
   if (done) {
     const index = choices.findIndex(c => c.dataset.answer === answer) + 1;
     const text = current === 'telegram' ? answer : prefix + index;
@@ -73,17 +88,13 @@ function render(answer) {
 }
 function select(app) {
   current = app;
+  reminder = alertOnly();
   render();
+  el('demo').scrollIntoView();
 }
 buttons.forEach(button => { button.onclick = () => select(button.dataset.app); });
-for (const logo of document.querySelectorAll('[data-preview]')) {
-  logo.onclick = () => {
-    reminder = false;
-    select(logo.dataset.preview);
-    el('demo').scrollIntoView();
-  };
-}
 el('question').onclick = el('try').onclick = el('restart').onclick = el('replay').onclick = () => {
+  if (alertOnly()) current = 'imessage';
   reminder = false;
   render();
 };

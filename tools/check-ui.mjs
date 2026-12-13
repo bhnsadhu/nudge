@@ -96,8 +96,14 @@ async function check(browser, url, home) {
       return Math.abs(x('h1') - x('.brand')) < 1 && Math.abs(x('h1') - x('.apps h2')) < 1;
     }), true);
     await page.click('#try');
-    for (const kind of ['imessage','slack','discord','telegram']) {
+    for (const kind of Object.keys(forms)) {
       await page.click('[data-app="' + kind + '"]');
+      if (['ntfy', 'mail'].includes(kind)) {
+        assert.equal(await page.isVisible('#answers'), false);
+        assert.equal(await page.isDisabled('#question'), true);
+        assert.match(await page.innerText('#delivery'), /Reminder sent/);
+        continue;
+      }
       await page.click('[data-answer="Card"]');
       await page.waitForSelector('#replay');
       assert.match(await page.innerText('#receipt'), /Continuing with Card/);

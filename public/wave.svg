@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="520" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="sky" x2=".9" y2=".5">
+      <stop stop-color="#ff5b21"/><stop offset=".48" stop-color="#fe4610"/><stop offset="1" stop-color="#ff793a"/>
+    </linearGradient>
+    <linearGradient id="turn" x1=".1" x2=".9" y1=".15" y2=".85">
+      <stop stop-color="#ffbb6a"/><stop offset=".44" stop-color="#ff8b42"/><stop offset=".73" stop-color="#ff5d24"/><stop offset="1" stop-color="#ed3b0a"/>
+    </linearGradient>
+    <filter id="paper"><feTurbulence type="fractalNoise" baseFrequency=".75" numOctaves="3" stitchTiles="stitch"/></filter>
+    <path id="ripple" d="M-180-38C135 24 54 563 329 558S590-151 887-105s141 612 480 617"/>
+  </defs>
+  <rect width="1200" height="520" fill="url(#sky)"/>
+  <g fill="none">
+    <use href="#ripple" stroke="url(#turn)" stroke-width="324"/>
+    <use href="#ripple" stroke="#ff6c28" stroke-width="227"/>
+    <use href="#ripple" stroke="#ff9e4e" stroke-width="210"/>
+    <use href="#ripple" stroke="url(#sky)" stroke-width="182"/>
+    <use href="#ripple" stroke="#f1460a" stroke-opacity=".66" stroke-width="118"/>
+    <use href="#ripple" stroke="url(#turn)" stroke-width="111"/>
+    <use href="#ripple" stroke="#ffb569" stroke-width="62"/>
+    <use href="#ripple" stroke="url(#sky)" stroke-width="48"/>
+  </g>
+  <path filter="url(#paper)" opacity=".22" d="M0 0h1200v520H0z"/>
+</svg>
