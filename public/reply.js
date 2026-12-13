@@ -44,10 +44,10 @@
   async function readLink() {
     const fragment = location.hash;
     history.replaceState(null, '', location.pathname);
-    const match = /^#v1\.([\w-]{43})\.(\d{1,10})\.([\w-]{1,3200})$/.exec(fragment);
+    const match = /^#v1\.([\w-]{43})\.(\d{1,10})\.([\w~-]{1,3200})$/.exec(fragment);
     if (!match) throw new Error();
     const [, secret, seconds, options] = match;
-    const labels = JSON.parse(decoder.decode(decode(options)));
+    const labels = JSON.parse(decoder.decode(decode(options.replaceAll('~', ''))));
     if (!Array.isArray(labels) || labels.length > 8 || labels.some(label =>
       typeof label !== 'string' || !label.trim() || label.length > 48 ||
       /[\u0000-\u0009\u000b-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(label))) throw new Error();

@@ -241,7 +241,7 @@ for (const phone of destinations) {
     const sent = [];
     const replies = ['other', '2', 'Dark'];
     const { api, home } = await fixture(t, target => {
-      assert.deepEqual(target, phone);
+      assert.deepEqual(target, target.replyMethod ? { ...phone, replyMethod: 'link' } : phone);
       return {
         verify: async () => {},
         send: async (text, interactive = false) => {
@@ -272,9 +272,21 @@ for (const phone of destinations) {
     await api('settings', { mode: 'reply', desktop: true, wait: 180 }, 400);
     await api('enable-replies', { confirm: 'bad' }, 400);
     assert.equal(sent.length, 2);
-    await api('enable-replies', { confirm: phone.kind }, 400);
+    const confirmation = { confirm: phone.kind };
+    if (phone.kind === 'imessage') {
+      await api('enable-replies', confirmation, 400);
+      await api('enable-replies', { ...confirmation, replyMethod: 'unknown' }, 400);
+      confirmation.replyMethod = 'link';
+    }
+    await api('enable-replies', confirmation, 400);
     assert.equal(load(home).mode, 'remind');
-    assert.equal((await api('enable-replies', { confirm: phone.kind })).mode, 'reply');
+    assert.deepEqual(load(home).phone, phone);
+    const enabled = await api('enable-replies', confirmation);
+    assert.equal(enabled.mode, 'reply');
+    if (phone.kind === 'imessage') {
+      assert.equal(enabled.replyMethod, 'link');
+      assert.equal(load(home).phone.replyMethod, 'link');
+    }
     assert.match(sent.at(-1).text, /1 = Dark.*2 = Light/);
     assert.match((await api('test')).message, /reply received/);
     assert.equal((await api('disconnect')).kind, null);
@@ -292,7 +304,7 @@ test('cancelled confirmation cannot turn replies on, even when an answer arrives
   }));
   await api('pair', destinations[0]);
   await api('check', { code });
-  await duringPoll(polls, () => api('enable-replies', { confirm: 'imessage' }, 400),
+  await duringPoll(polls, () => api('enable-replies', { confirm: 'imessage', replyMethod: 'direct' }, 400),
     'Dark', () => api('cancel-test'));
   assert.equal(load(home).mode, 'remind');
   assert.equal(existsSync(join(home, '.config', 'nudge', 'inbox.lock')), false);

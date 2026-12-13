@@ -93,7 +93,7 @@ test('pass a synthetic question through the Foundation stdin bridge alone', { sk
 
 test('database and send failures are sanitized, with no question sent when reply access fails', async t => {
   const { messages, database, sent } = setup(t);
-  await assert.rejects(messages.send('Private', true), e => /Full Disk Access/.test(e.message) && !e.message.includes(database));
+  await assert.rejects(messages.send('Private', true), e => /Messages data is missing/.test(e.message) && !e.message.includes(database));
   assert.deepEqual(sent, []);
   assert.equal(existsSync(database), false);
   const fail = imessage(phone, { platform: 'darwin', database, deliver: async (_, data) => { throw Error(data); } });
@@ -171,4 +171,32 @@ test('deadline expiry and disconnect discard an otherwise valid response', dbTes
   let count = 0;
   assert.equal(await read(second, () => ++count === 1), undefined);
   assert.equal(count, 2);
+});
+
+test('a reply link skips the Messages database and expires with its original question', async t => {
+  const { database } = setup(t);
+  const details = { deadline: Date.now() + 60_000, choices: ['Dark', 'Light'] };
+  const url = 'https://nudge.bhanusadhu.com/reply#test';
+  let waits = 0, body;
+  const provider = imessage({ ...phone, replyMethod: 'link' }, {
+    database, platform: 'darwin',
+    deliver: async (_, payload) => { body = JSON.parse(payload)[1]; },
+    makeLink: input => {
+      assert.deepEqual(input, details);
+      return { url, wait: async live => { waits++; return live() ? '2' : undefined; } };
+    },
+  });
+  const id = await provider.send('Which?', true, active, details);
+  assert.ok(body.endsWith('\n' + url));
+  assert.doesNotMatch(body, /Reply with|!laptop/);
+  assert.equal(await provider.reply('wrong', details.deadline, active), undefined);
+  assert.equal(await provider.reply(id, details.deadline, active), '2');
+  assert.equal(await provider.reply(id, details.deadline, active), undefined);
+  const cancelled = await provider.send('Which?', true, active, details);
+  assert.equal(await provider.reply(cancelled, details.deadline, () => false), undefined);
+  await provider.send('Reminder');
+  assert.equal(body, '[Nudge] Reminder');
+  assert.equal(waits, 1);
+  assert.equal(existsSync(database), false);
+  assert.equal(validateIMessage({ ...phone, replyMethod: 'unexpected' }), false);
 });

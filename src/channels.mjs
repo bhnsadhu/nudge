@@ -57,7 +57,7 @@ export async function askChannel(channel, prompt, wait, active) {
     const part = prompt.questions.length === 1 ? '' : ` (${index + 1}/${prompt.questions.length})`;
     const choices = q.choices.length ? q.choices.map((label, i) => `${i + 1} = ${label}`).join(' · ') + '\n' : '';
     const text = `${prompt.title}${part}\n\n${q.body}\n\n${choices}Answer within ${remaining}s.`;
-    const id = await channel.send(text, true, canSend);
+    const id = await channel.send(text, true, canSend, { deadline, choices: q.choices });
     if (!id || !active()) return;
     const reply = await channel.reply(id, deadline, active);
     if (!active()) return;

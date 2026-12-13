@@ -190,6 +190,8 @@ async function check(browser, url, home) {
       }
       await page.click('#reply');
       await page.waitForSelector('#verify');
+      assert.equal(await page.isVisible('#methods'), kind === 'imessage');
+      if (kind === 'imessage') assert.ok(await page.isChecked('#link-mode'));
       await layout(kind + ' confirmation');
       await request('enable-replies', () => page.click('#verify-start'));
       await page.waitForSelector('#wait');
@@ -199,6 +201,7 @@ async function check(browser, url, home) {
       await request('settings', () => page.click('#desktop'));
       const status = await request('status', () => page.reload());
       assert.equal(status.kind, kind);
+      assert.equal(status.replyMethod, kind === 'imessage' ? 'link' : undefined);
       await page.waitForSelector('#reply:checked');
       assert.equal(await page.inputValue('#wait'), wait);
       assert.equal(await page.isChecked('#desktop'), desktop);

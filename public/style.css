@@ -168,3 +168,10 @@ input[role=switch]:checked:before{background:white}
   #apps{display:grid;grid-template-columns:repeat(3,1fr)}
   #apps button[aria-pressed=true]{background:#ffffff06}
 }
+#methods{display:flex;gap:6px;border:0;margin:0 0 16px;padding:0;min-width:0}
+#methods legend{font-size:13px;padding:0;margin-bottom:8px;color:#bbbcc1}
+#methods label{display:flex;align-items:center;justify-content:center;gap:6px;flex:1;padding:11px 2px;border-radius:9px;background:#151517;border:1px solid #39393d;cursor:pointer;font-size:13px}
+#methods input{margin:0;accent-color:#ff652d}
+#methods label:has(:checked){border-color:#f58557;background:#31211e;color:#ffb896}
+#methods:disabled{opacity:.7}
+#verify-status{font-size:14px;color:#ffbc9d}

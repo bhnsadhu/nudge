@@ -58,7 +58,7 @@ export function save(settings, home) {
 // npx may evict its cache. Keep the dependency-free hook code in a stable user-owned location.
 export function installRuntime(home = homedir()) {
   const dir = join(home, '.local', 'share', 'nudge', 'src');
-  for (const file of ['prompts.mjs', 'telegram.mjs', 'discord.mjs', 'slack.mjs', 'imessage.mjs',
+  for (const file of ['prompts.mjs', 'telegram.mjs', 'discord.mjs', 'slack.mjs', 'link-reply.mjs', 'imessage.mjs',
     'mail.mjs', 'ntfy.mjs', 'extra-tools.mjs', 'hook-files.mjs', 'channels.mjs', 'state.mjs', 'relay.mjs', 'hook.mjs']) {
     writePrivate(dir, file, readFileSync(new URL('./' + file, import.meta.url)));
   }

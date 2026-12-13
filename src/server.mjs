@@ -57,6 +57,7 @@ function setupAPI({ home = homedir(), connect = telegram, notify = notifyDesktop
   const status = () => {
     const { phone, desktop, mode, wait } = load(home);
     return { desktop, mode, wait, kind: kindOf(phone), mac: process.platform === 'darwin',
+      ...(kindOf(phone) === 'imessage' && mode === 'reply' && { replyMethod: phone.replyMethod ?? 'direct' }),
       username: phone?.username ?? null, tools: inspectTools(home) };
   };
   const transport = phone => channelFor(phone, {
@@ -78,6 +79,10 @@ function setupAPI({ home = homedir(), connect = telegram, notify = notifyDesktop
     if (enable && (!phone || body.confirm !== kind || mode !== 'remind')) {
       throw new Error('Pair your app and confirm the reply test first.');
     }
+    if (enable && kind === 'imessage' && !['link', 'direct'].includes(body.replyMethod)) {
+      throw new Error('Choose how to answer iMessages and try again.');
+    }
+    const target = enable && kind === 'imessage' ? { ...phone, replyMethod: body.replyMethod } : phone;
     const test = { cancelled: false };
     testing = test;
     let release;
@@ -87,7 +92,7 @@ function setupAPI({ home = homedir(), connect = telegram, notify = notifyDesktop
         await notify('Test notification');
         return { message: 'Desktop alert requested. Check your notification settings if it did not appear.' };
       }
-      const channel = transport(phone);
+      const channel = transport(target);
       const active = () => {
         const latest = load(home);
         return !test.cancelled && connected() && latest.mode === mode && isDeepStrictEqual(latest.phone, phone);
@@ -99,13 +104,15 @@ function setupAPI({ home = homedir(), connect = telegram, notify = notifyDesktop
       }
       release = takeInbox(home);
       if (!release) throw new Error('A question is already waiting. Answer it first.');
-      const answer = await askChannel(channel, sample, enable ? 60 : wait, active);
+      const testWindow = kind === 'imessage' && target.replyMethod === 'link' ? 180 : 60;
+      const answer = await askChannel(channel, sample, enable ? testWindow : wait, active);
       if (!active()) throw new Error('Test cancelled.');
       if (!/^(dark|light|1|2)$/i.test(answer ?? '')) {
         throw new Error('No matching test reply. Try again and choose Dark or Light.');
       }
       if (enable) {
-        save({ ...load(home), mode: 'reply' }, home);
+        if (kind === 'imessage' && Object.values(inspectTools(home)).some(tool => tool.installed)) installRuntime(home);
+        save({ ...load(home), phone: target, mode: 'reply' }, home);
         return status();
       }
       return { message: 'Phone reply received. Two-way messaging works in ' + names[kind] + '.' };

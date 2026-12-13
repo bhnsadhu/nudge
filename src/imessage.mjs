@@ -1,4 +1,6 @@
 import { validEmailAddress } from './mail.mjs';
+import { createLink } from './link-reply.mjs';
+import { access, constants } from 'node:fs/promises';
 import { execFile } from 'node:child_process';
 import { randomInt, randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
@@ -7,6 +9,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 export function validateIMessage(phone) {
   if (phone?.kind !== 'imessage' || typeof phone.address !== 'string') return false;
+  if (phone.replyMethod !== undefined && !['link', 'direct'].includes(phone.replyMethod)) return false;
   const address = phone.address;
   if (/^\+[1-9]\d{7,14}$/.test(address)) return true;
   return validEmailAddress(address);
@@ -37,6 +40,20 @@ function run(program, args, input, timeout) {
   });
 }
 
+async function checkReadAccess(database) {
+  try {
+    await access(database, constants.R_OK);
+  } catch (error) {
+    if (error.code === 'ENOENT') throw new Error('Messages data is missing on this Mac. Open Messages and sign in, or use a reply link.');
+    const hosts = new Map([
+      ['com.microsoft.VSCode', 'Visual Studio Code'], ['com.apple.Terminal', 'Terminal'],
+      ['com.googlecode.iterm2', 'iTerm'], ['com.openai.codex', 'Codex'],
+    ]);
+    const host = hosts.get(process.env.__CFBundleIdentifier) ?? 'the app running Nudge';
+    throw new Error('macOS blocked ' + host + ' from reading Messages. Choose Reply link to skip Full Disk Access.');
+  }
+}
+
 async function query(database, sql) {
   try {
     const rows = await run('/usr/bin/sqlite3', [
@@ -44,7 +61,7 @@ async function query(database, sql) {
     ], sql + ';\n', 3000);
     return rows.trim() ? JSON.parse(rows) : [];
   } catch {
-    throw new Error('Cannot read iMessage replies. Check Messages and Full Disk Access for the app running Nudge, or use reminders only.');
+    throw new Error('Cannot query the Messages database. Choose Reply link to continue without reading Messages.');
   }
 }
 
@@ -91,6 +108,7 @@ function replySQL(address, code, cursor) {
 export function imessage(phone, {
   platform = process.platform, database = join(homedir(), 'Library', 'Messages', 'chat.db'),
   deliver = (script, payload) => run('/usr/bin/osascript', ['-e', script], payload, 15000),
+  makeLink = createLink,
 } = {}) {
   let pending;
 
@@ -99,13 +117,18 @@ export function imessage(phone, {
     if (!validateIMessage(phone)) throw new Error('Enter your iMessage email address or international phone number starting with +.');
   }
 
-  async function send(text, interactive = false, active = () => true) {
+  async function send(text, interactive = false, active = () => true, context) {
     await verify();
     let body = text.startsWith('[Nudge] ') ? text : '[Nudge] ' + text;
     const id = randomUUID();
     let request;
-    // Only an explicit request for a phone answer may access the reply database.
-    if (interactive === true) {
+    if (interactive === true && phone.replyMethod === 'link') {
+      const { url, wait } = makeLink(context);
+      request = { id, wait };
+      body += '\n\nTap to answer. Keep this link private.\n' + url;
+    } else if (interactive === true) {
+      // Only direct text replies use the local database.
+      await checkReadAccess(database);
       const [{ cursor }] = await query(database, 'SELECT COALESCE(MAX(ROWID),0) AS cursor FROM message');
       if (!Number.isSafeInteger(cursor) || cursor < 0) throw new Error('Cannot start an iMessage reply window.');
       const code = String(randomInt(100000, 1000000));
@@ -124,6 +147,12 @@ export function imessage(phone, {
 
   async function reply(id, deadline, active) {
     if (!pending || id !== pending.id) return;
+    if (pending.wait) {
+      const { wait } = pending;
+      pending = undefined;
+      if (active() && Date.now() < deadline) return wait(active);
+      return;
+    }
     const { code } = pending;
     let cursor = pending.cursor;
     pending = undefined;

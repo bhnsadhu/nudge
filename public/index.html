@@ -64,6 +64,22 @@
           </div>
         </section>
         <section>
+          <h2>Phone behavior</h2>
+          <div class="group">
+            <label class="row">
+              <span><strong>Enable replies</strong><small id="behavior">Connect an app to test replies.</small></span>
+              <input disabled type="checkbox" role="switch" aria-label="Enable replies" id="reply">
+            </label>
+            <label class="row" id="time-row" hidden>
+              <span><strong>Time to reply</strong><small>After that, answer on your laptop.</small></span>
+              <select id="wait" aria-label="Time to reply">
+                <option value="60">1 minute</option><option value="180">3 minutes</option><option value="300">5 minutes</option>
+              </select>
+            </label>
+          </div>
+          <p class="note">Permissions and plan approvals stay on your laptop.</p>
+        </section>
+        <section>
           <h2>Tools</h2>
           <div class="group">
             <label class="row">
@@ -88,22 +104,6 @@
             </label>
           </div>
           <p class="note" id="trust">These switches apply to all your local projects.</p>
-        </section>
-        <section>
-          <h2>Phone behavior</h2>
-          <div class="group">
-            <label class="row">
-              <span><strong>Enable replies</strong><small id="behavior">Connect an app to test replies.</small></span>
-              <input disabled type="checkbox" role="switch" aria-label="Enable replies" id="reply">
-            </label>
-            <label class="row" id="time-row" hidden>
-              <span><strong>Time to reply</strong><small>After that, answer on your laptop.</small></span>
-              <select id="wait" aria-label="Time to reply">
-                <option value="60">1 minute</option><option value="180">3 minutes</option><option value="300">5 minutes</option>
-              </select>
-            </label>
-          </div>
-          <p class="note">Permissions and plan approvals stay on your laptop.</p>
         </section>
       </div>
       <aside aria-label="Interactive notification preview">
@@ -206,6 +206,11 @@
   </dialog>
   <dialog id="verify">
     <h2 id="verify-title">Test replies</h2>
+    <fieldset id="methods" hidden>
+      <legend>How do you want to answer?</legend>
+      <label><input type="radio" name="method" id="link-mode" value="link" checked> Reply link</label>
+      <label><input type="radio" name="method" id="direct-mode" value="direct"> Text back</label>
+    </fieldset>
     <p id="privacy"></p>
     <p id="reply-tip"></p>
     <p id="verify-status" role="status">Nudge will send a sample question. Reply within one minute to turn on phone answers.</p>
