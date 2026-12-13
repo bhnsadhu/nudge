@@ -2,6 +2,8 @@
 
 **Get a message when your terminal needs input. Answer on your phone while your laptop keeps working.**
 
+[**Try the interactive demo → nudge.bhanusadhu.com**](https://nudge.bhanusadhu.com) · No account needed.
+
 Run `npx --yes github:bhnsadhu/nudge setup` on your laptop. You’ll need Node.js 20.11 or newer and Git. [Choose an app and connect it →](docs/guide.md)
 
 ![Nudge demo showing a checkout question, a phone reply that resumes the terminal, and a reminder for a permission request](docs/screenshots/preview.gif)
@@ -70,11 +72,12 @@ The browser talks to a server bound to `127.0.0.1` during setup. The installed h
 
 ## Results
 
-- **105 automated tests passed** on macOS. They cover prompt handling, provider responses, cancellation, settings, hook installation, reply matching and timeouts.
+- **113 automated tests passed** on macOS. They cover prompt handling, provider responses, cancellation, settings, hook installation, reply matching and timeouts.
 - **24 browser pairing runs passed** across **6 destinations** and **4 viewport widths**. The checks use disposable settings and simulated deliveries. They verify that reminder-only apps cannot enable replies.
+- **24 hook and destination combinations** passed with simulated transports. A second session sent a generic reminder without taking over the waiting inbox.
 - **5 viewport widths** from **320 to 1440 pixels** passed the interactive demo checks.
 
-These runs do not measure live notification delivery or time saved. Test your own accounts on a locked phone before you rely on them. Self-addressed iMessages can sync silently. Reading replies on a Mac can require Full Disk Access for the program running your tools.
+A separate live test used a temporary ntfy subscriber to receive a pairing code, a test reminder and an alert from an installed hook. That verifies delivery to the service subscriber. Delivery to a locked phone, account-backed messaging and time saved remain unmeasured. Test your own accounts on a locked phone before you rely on them. Self-addressed iMessages can sync silently. Reading replies on a Mac can require Full Disk Access for the program running your tools.
 
 ## How it was built
 
@@ -112,6 +115,10 @@ npm run check:ui
 
 # Export the public demo to dist/
 npm run build
+
+# Compare the live site with the build and exercise desktop and mobile views
+npx playwright install webkit
+npm run check:site
 ```
 
 No environment file is required. To use an existing Chrome installation for browser checks, set `CHROME_PATH` to its executable. The static export contains the demo and install instructions. Pairing always runs on the laptop.
