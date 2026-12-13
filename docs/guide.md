@@ -1,6 +1,6 @@
 # Set up Nudge
 
-Keep the computer running your tools awake, online and signed in. Your phone can be on a different network. You only need the browser for setup and testing.
+Keep the computer running your tools awake, online and signed in. Your phone can be on a different network. You can close the laptop setup page after testing.
 
 ## Start on your laptop
 
@@ -15,7 +15,7 @@ If you ran `nudge` without `setup`, choose **Get started**. Keep the private set
 
 1. Choose **Connect** for one app and follow its instructions below. You can keep desktop alerts on too.
 2. Lock your iPhone, choose **Test** and look for a reminder. If it appears only inside the app, check [iPhone notifications](https://support.apple.com/en-us/120681), Focus and the app settings below.
-3. For two-way messaging in iMessage, Slack, Discord or Telegram, choose **Enable replies**. Keep the page open and answer **Dark** or **Light** within one minute. Once the test passes, you can set a 1, 3 or 5 minute reply window. The default is 3 minutes.
+3. For two-way messaging in iMessage, Slack, Discord or Telegram, choose **Enable replies** and **Send test question**. Keep setup open and choose **Dark** or **Light** on your phone. You have three minutes for the iMessage link test and one minute for other tests. Once the test passes, you can set a 1, 3 or 5 minute reply window. The default is 3 minutes.
 4. [Enable your tools](#enable-your-tools), then close the setup tab and press `Ctrl+C` in the setup terminal. Installed hooks keep working.
 
 For [iMessage](#imessage), [Slack](#slack), [Discord](#discord), [Email](#email) and [ntfy](#ntfy), enter the six-digit pairing code **on your laptop** within five minutes. [Telegram](#telegram) uses a QR code. For later questions, use the code in your current message wherever you see an example below.
@@ -27,9 +27,13 @@ Messages you send yourself can sync silently. If you need an audible alert, chec
 1. [Set up Messages](https://support.apple.com/en-us/108758) on both devices with the same Apple Account. In **Settings → Apps → Messages → Send & Receive** on iPhone, find a checked address. On the Mac, check **Messages → Settings → iMessage**.
 2. In Nudge, enter your iMessage email or phone number with country code and no spaces, such as `+14155550123`. An iMessage email avoids carrier text fallback. Send the pairing code.
 3. When macOS asks, allow the app running Nudge to control Messages. For a previous denial, check **System Settings → Privacy & Security → Automation**. Open the conversation on your iPhone to find the pairing code.
-4. For replies, Nudge reads matching new messages from the Mac’s local Messages database. If macOS blocks access, review [Full Disk Access](https://support.apple.com/en-us/149699) under **Privacy & Security** for the app running Nudge, such as Terminal. This gives that app broad access. Reminders work without it. Restart the app after changing permissions.
+4. In **Phone behavior**, turn on **Enable replies**, leave **Reply link** selected and choose **Send test question**. On your iPhone, open the latest Nudge message and tap the link. Choose **Dark** or **Light** within three minutes. Wait for **Reply received** on the phone and check that **Enable replies** stays on.
 
-**Answer** in the same conversation with the question’s six digits, a space and your answer. Send `483261 2` for Light or `483261 !laptop` to finish locally. If the terminal test works but your tool sends only reminders, check permissions for the app launching that tool too.
+**If macOS blocked Messages access**, you can keep your existing pairing. Close the old setup page and rerun `nudge setup` after updating. Go straight to step 4. To switch from an existing text reply setup, turn **Enable replies** off and back on. Reply links and reminders work without Full Disk Access.
+
+**Reply link** opens a page in your phone browser. Tap a choice to send it immediately, type an answer and tap **Send answer**, or choose **Answer on my laptop**. A link works for one question. Anyone with the full link can answer while the laptop is waiting. Keep it private. If you reload the page, reopen the original link in Messages. If the laptop didn’t confirm your answer, check the waiting session before trying again.
+
+**Text back** is optional. It checks new replies in the local Messages database and may require [Full Disk Access](https://support.apple.com/en-us/149699) for the app running Nudge. This grants broad access to private files. Send the six digits from the question, a space and your answer in the same conversation. For example, send `483261 2` for Light or `483261 !laptop` to finish locally. The app running setup and the app running your tools may have different permissions.
 
 ## Slack
 
@@ -65,7 +69,7 @@ On a Mac with Apple Mail configured, you can send reminders to an inbox you chec
 
 For push reminders on iPhone or Android, install [ntfy](https://ntfy.sh/), allow notifications and select **ntfy → Connect** on your laptop. Use the **+** in ntfy to subscribe to the generated topic on ntfy.sh. Subscribe before sending the pairing code. The code skips the server cache, so request another if you missed it.
 
-Anyone with your topic name can publish and read messages. Keep it private. The public service has [usage limits](https://docs.ntfy.sh/publish/#limitations) and [uses push providers](https://docs.ntfy.sh/privacy/). Nudge only sends generic reminders, tests and pairing codes here. Answer on your computer.
+Anyone with your topic name can publish and read messages. Keep it private. The public service has [usage limits](https://docs.ntfy.sh/publish/#limitations) and [uses push providers](https://docs.ntfy.sh/privacy/). Your push topic receives generic reminders, tests and pairing codes. Answer on your computer.
 
 ## Enable your tools
 
@@ -100,6 +104,8 @@ If `nudge ask` works but hooks do not, check `nudge status`, restart the tool an
 ## Privacy and disconnecting
 
 Reminder mode keeps question text and choices on your laptop. Reply mode sends them through the connected app. Secret detection can miss sensitive text. Keep private work in reminder mode, avoid secrets in command arguments and treat replies as data. Never execute a reply as a shell command.
+
+An iMessage reply link contains a random key, expiry time and choice labels in its URL fragment. Your phone loads the reply page from `nudge.bhanusadhu.com`. The page removes the fragment from the address bar and encrypts the answer before sending it. The laptop sends an encrypted receipt for that submission. Both use temporary random topics on `ntfy.sh`. The relay can cache the encrypted messages and see metadata such as IP addresses and timing. This works without an ntfy account or app. Use **Text back** or reminders to skip this relay.
 
 Nudge stores connection details, including bot tokens, in `~/.config/nudge/settings.json` in plain text. Keep the file private. Choose **Disconnect** to remove the saved connection or switch apps. Existing chat messages remain. Revoke exposed tokens with the provider and remove any macOS permissions you no longer use.
 

@@ -18,12 +18,12 @@ You start a long task, leave your desk and come back to a question that has been
 
 1. **Pick one destination.** Connect a messaging app, email address or push topic. Keep desktop alerts on if you want a second signal.
 2. **Check delivery.** Enter the pairing code on the laptop or scan the Telegram QR code. Lock your phone and send a test reminder to check the notification.
-3. **Choose how much to share.** Start with reminders. To share questions, select **Enable replies** and answer a sample in the app within one minute.
+3. **Choose how much to share.** Start with reminders. To share questions, select **Enable replies** and answer a sample question on your phone. For iMessage, leave **Reply link** selected and tap the link within three minutes.
 4. **Enable your tools.** Review the installed hooks and restart each tool. Close setup when you’re done. Keep the laptop awake and online.
 
 | Destination | What to do when your phone lights up |
 | --- | --- |
-| [iMessage](docs/guide.md#imessage) | Send the request code, a space and your answer. Requires a Mac. |
+| [iMessage](docs/guide.md#imessage) | Tap a private link to choose or type an answer in your browser. Requires a Mac. |
 | [Slack](docs/guide.md#slack) | Reply in the bot thread or prefix your DM with the request code. |
 | [Discord](docs/guide.md#discord) | Use Reply in a private channel and keep the bot mention on. |
 | [Telegram](docs/guide.md#telegram) | Tap a button or reply directly to the question. |
@@ -68,16 +68,16 @@ The browser talks to a server bound to `127.0.0.1` during setup. The installed h
 
 **A reply needs a destination.** A plain “yes” in a busy chat could answer the wrong question. Each adapter checks a message reference, a request code or a one-time button value and the expected conversation. [The relay](src/channels.mjs) checks the deadline and active connection before accepting a result.
 
-**Sending and receiving have different permissions.** Messages on macOS can send a reminder even when the local reply database is inaccessible. [The installed-hook test](test/imessage-runtime.test.mjs) covers the missing-access path with a temporary database. A generic reminder goes out and the question stays local.
+**iMessage can send a question without reading your inbox.** In the default link mode, the browser encrypts your answer and the laptop sends an encrypted receipt through ntfy.sh. [Both installed hooks](test/imessage-runtime.test.mjs) are tested with Messages access blocked. The optional **Text back** mode reads the local database and can require Full Disk Access.
 
 ## Results
 
-- **113 automated tests passed** on macOS. They cover prompt handling, provider responses, cancellation, settings, hook installation, reply matching and timeouts.
+- **124 automated tests passed** on macOS. They cover prompt handling, provider responses, cancellation, settings, hook installation, reply matching and timeouts.
 - **24 browser pairing runs passed** across **6 destinations** and **4 viewport widths**. The checks use disposable settings and simulated deliveries. They verify that reminder-only apps cannot enable replies.
 - **24 hook and destination combinations** passed with simulated transports. A second session sent a generic reminder without taking over the waiting inbox.
 - **5 viewport widths** from **320 to 1440 pixels** passed the interactive demo checks.
 
-A separate live test used a temporary ntfy subscriber to receive a pairing code, a test reminder and an alert from an installed hook. That verifies delivery to the service subscriber. Delivery to a locked phone, account-backed messaging and time saved remain unmeasured. Test your own accounts on a locked phone before you rely on them. Self-addressed iMessages can sync silently. Reading replies on a Mac can require Full Disk Access for the program running your tools.
+A [WebKit test](tools/check-replies.mjs) opened the deployed reply page in an iPhone-sized browser and sent an encrypted choice through the live ntfy service. The laptop confirmed the same submission. A separate ntfy subscriber received a pairing code, a reminder and an alert from a hook. These checks used test data. Delivery to a locked phone, personal accounts and time saved remain unverified. Test your own accounts on a locked phone before you rely on them. Self-addressed iMessages can sync silently. The default iMessage link works without Full Disk Access. Keep it private. Anyone with the link can answer once while the question is open.
 
 ## How it was built
 
@@ -94,7 +94,7 @@ A separate live test used a temporary ntfy subscriber to receive a pairing code,
 | Commands, hooks and setup API | Node.js built-ins |
 | Browser UI | HTML, CSS, JavaScript, Inter and local QR generation with uqr |
 | Delivery | HTTPS, native desktop notifications and macOS automation |
-| Storage | Local JSON and a read-only SQLite query for opted-in iMessage answers |
+| Storage | Local JSON settings, plus read-only SQLite for optional iMessage text replies |
 | Testing | Node test runner and Playwright with Chromium |
 
 ## Run it locally
@@ -118,6 +118,7 @@ npm run build
 
 # Compare the live site with the build and exercise desktop and mobile views
 npx playwright install webkit
+npm run check:replies
 npm run check:site
 ```
 
