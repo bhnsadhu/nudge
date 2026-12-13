@@ -193,6 +193,12 @@ test('late replies and replies after a disconnect cannot resume a session', asyn
     });
     assert.equal(await askPhone(fake.call, chatId, customPrompt('Color?'), 30, () => active), undefined);
     assert.match(fake.edited[0].text, /laptop/);
+    assert.equal(fake.sent.length, disconnect ? 1 : 2);
+    if (!disconnect) {
+      assert.match(fake.sent[1].text, /window closed.*laptop/);
+      assert.doesNotMatch(fake.sent[1].text, /Color/);
+      assert.equal(fake.sent[1].reply_markup, undefined);
+    }
   }
 });
 

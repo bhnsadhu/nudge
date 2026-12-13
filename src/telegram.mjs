@@ -91,8 +91,14 @@ export async function askPhone(call, chatId, prompt, seconds, active = () => tru
   const poll = inbox(call);
   const deadline = Date.now() + seconds * 1000;
   const answers = Object.create(null);
+  const expired = async () => {
+    if (!active()) return;
+    await send(call, chatId, prompt.title + '. The phone reply window closed. Check your laptop to continue.')
+      .catch(() => {});
+  };
   for (const [i, question] of prompt.questions.entries()) {
-    if (!active() || Date.now() >= deadline) return;
+    if (!active()) return;
+    if (Date.now() >= deadline) return expired();
     const nonce = challenge();
     const keyboard = question.choices.map((text, index) => [{ text, callback_data: nonce + ':' + index }]);
     keyboard.push([{ text: 'Answer on laptop', callback_data: nonce + ':local' }]);
@@ -123,6 +129,7 @@ export async function askPhone(call, chatId, prompt, seconds, active = () => tru
         reply_markup: { inline_keyboard: [] },
       }, 2000).catch(() => {});
     }
+    if (!reply && Date.now() >= deadline) return expired();
     if (!reply?.answer || !active()) return;
     answers[question.text] = reply.answer;
   }

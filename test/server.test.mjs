@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -157,6 +157,7 @@ test('enabling and disabling tools through setup installs a usable runtime in th
   const { api, home } = await fixture(t);
   await api('tool', { tool: 'other', enabled: true }, 400);
   await api('tool', { tool: 'claude', enabled: 'yes' }, 400);
+  assert.equal(existsSync(join(home, '.local')), false);
   for (const [tool, file] of [['claude', 'settings.json'], ['codex', 'hooks.json']]) {
     const status = await api('tool', { tool, enabled: true });
     assert.deepEqual(status.tools[tool], { detected: true, installed: true });
