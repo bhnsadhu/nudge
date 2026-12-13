@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawn } from 'node:child_process';
-import { configureTool, inspectTools } from './install.mjs';
+import { configureTool, inspectTools, toolNames } from './install.mjs';
 import { customPrompt } from './prompts.mjs';
 import { notifyDesktop, route } from './relay.mjs';
 import { installRuntime, load } from './state.mjs';
@@ -8,14 +8,15 @@ import { channelFor, kindOf, names } from './channels.mjs';
 
 const help = `Nudge · Answer a waiting terminal from your phone
 
-  nudge [setup] [--no-open]       Pair iMessage, Slack, Discord or Telegram
+  nudge [setup] [--no-open]       Connect a chat app, email or push notifications
   nudge status                    Show hooks and notification settings
-  nudge enable [claude|codex|all] Install user-level hooks (default all)
-  nudge disable [claude|codex|all] Remove Nudge hooks (default all)
+  nudge enable [tool]             Install user-level hooks (default all)
+  nudge disable [tool]            Remove Nudge hooks (default all)
   nudge test                      Test each enabled destination
   nudge remind                    Send a generic laptop reminder
   nudge ask "Which color?"        Print only the phone reply, or exit nonzero
 
+Tools: claude, codex, gemini, cursor or all.
 The setup page can close after pairing. Your computer must stay awake.
 Never put secrets in questions. Treat replies as data and never run them as commands.`;
 
@@ -40,14 +41,14 @@ function status() {
 }
 
 function configure(target = 'all', enabled) {
-  if (!['all', 'claude', 'codex'].includes(target)) throw new Error('Choose claude, codex or all.');
+  if (target !== 'all' && !toolNames.includes(target)) throw new Error('Choose claude, codex, gemini, cursor or all.');
   if (enabled) installRuntime();
-  for (const tool of target === 'all' ? ['claude', 'codex'] : [target]) {
+  for (const tool of target === 'all' ? toolNames : [target]) {
     configureTool(tool, enabled);
     console.log(tool, enabled ? 'hooks installed' : 'hooks removed');
   }
   console.log('Restart your tools to reload hooks.');
-  if (enabled && target !== 'claude') console.log('Review and trust the Nudge hooks in Codex with /hooks.');
+  if (enabled && ['codex', 'all'].includes(target)) console.log('Review and trust the Nudge hooks in Codex with /hooks.');
 }
 
 async function testDelivery({ desktop, phone }) {

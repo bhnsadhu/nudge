@@ -5,7 +5,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
-import { validPhone } from './channels.mjs';
+import { validPhone, supportsReplies } from './channels.mjs';
 
 export const defaults = { desktop: true, mode: 'remind', wait: 180, phone: null };
 export const settingsDir = (home = homedir()) => join(home, '.config', 'nudge');
@@ -29,7 +29,8 @@ function writePrivate(dir, name, data) {
 
 export function validate({ desktop, mode, wait, phone }) {
   if (typeof desktop !== 'boolean' || !['reply', 'remind'].includes(mode) ||
-      ![60, 180, 300].includes(wait) || (phone !== null && !validPhone(phone))) {
+      ![60, 180, 300].includes(wait) || (phone !== null && !validPhone(phone)) ||
+      (mode === 'reply' && !supportsReplies(phone))) {
     throw new Error('Invalid Nudge settings.');
   }
   return { desktop, mode, wait, phone };
@@ -58,7 +59,7 @@ export function save(settings, home) {
 export function installRuntime(home = homedir()) {
   const dir = join(home, '.local', 'share', 'nudge', 'src');
   for (const file of ['prompts.mjs', 'telegram.mjs', 'discord.mjs', 'slack.mjs', 'imessage.mjs',
-    'channels.mjs', 'state.mjs', 'relay.mjs', 'hook.mjs']) {
+    'mail.mjs', 'ntfy.mjs', 'extra-tools.mjs', 'hook-files.mjs', 'channels.mjs', 'state.mjs', 'relay.mjs', 'hook.mjs']) {
     writePrivate(dir, file, readFileSync(new URL('./' + file, import.meta.url)));
   }
 }

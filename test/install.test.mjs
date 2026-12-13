@@ -21,6 +21,8 @@ test('inspection and removal leave an empty home untouched', t => {
   assert.deepEqual(inspectTools(home), {
     claude: { detected: false, installed: false },
     codex: { detected: false, installed: false },
+    gemini: { detected: false, installed: false },
+    cursor: { detected: false, installed: false },
   });
   configureTool('claude', false, home);
   assert.equal(existsSync(join(home, '.claude')), false);

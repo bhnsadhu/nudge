@@ -5,10 +5,10 @@ import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { renderSVG } from 'uqr';
-import { configureTool, inspectTools } from './install.mjs';
+import { configureTool, inspectTools, toolNames } from './install.mjs';
 import { notifyDesktop } from './relay.mjs';
 import { load, save, installRuntime, takeInbox } from './state.mjs';
-import { channelFor, askChannel, kindOf, names } from './channels.mjs';
+import { channelFor, askChannel, kindOf, names, supportsReplies } from './channels.mjs';
 import { telegram, challenge, beginPairing } from './telegram.mjs';
 
 function staticFiles() {
@@ -39,7 +39,8 @@ const sample = {
 function destination(body) {
   const clean = value => typeof value === 'string' ? value.trim() : '';
   const kind = body.kind;
-  if (kind === 'imessage') return { kind, address: clean(body.address) };
+  if (kind === 'ntfy') return { kind, topic: clean(body.topic) };
+  if (kind === 'imessage' || kind === 'mail') return { kind, address: clean(body.address) };
   if (kind === 'slack' || kind === 'discord') {
     const phone = { kind, token: clean(body.token), userId: clean(body.userId) };
     if (kind === 'discord') phone.channelId = clean(body.channelId);
@@ -73,6 +74,7 @@ function setupAPI({ home = homedir(), connect = telegram, notify = notifyDesktop
     if (testing) throw new Error('A test is already running.');
     const { phone, mode, desktop, wait } = current;
     const kind = kindOf(phone);
+    if (enable && phone && !supportsReplies(phone)) throw new Error('This app supports reminders only.');
     if (enable && (!phone || body.confirm !== kind || mode !== 'remind')) {
       throw new Error('Pair your app and confirm the reply test first.');
     }
@@ -119,7 +121,7 @@ function setupAPI({ home = homedir(), connect = telegram, notify = notifyDesktop
       case '/api/status':
         break;
       case '/api/tool':
-        if (!['claude', 'codex'].includes(body.tool)) throw new Error('Unknown tool.');
+        if (!toolNames.includes(body.tool)) throw new Error('Unknown tool.');
         if (body.enabled === true) installRuntime(home);
         configureTool(body.tool, body.enabled, home);
         break;

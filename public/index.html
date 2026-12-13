@@ -48,6 +48,8 @@
               <button data-kind="slack" aria-pressed="false">Slack</button>
               <button data-kind="discord" aria-pressed="false">Discord</button>
               <button data-kind="telegram" aria-pressed="false">Telegram</button>
+              <button data-kind="mail" aria-pressed="false">Email</button>
+              <button data-kind="ntfy" aria-pressed="false">ntfy</button>
             </div>
             <div class="row">
               <svg class="icon" id="destination-icon"><use href="#message"/></svg>
@@ -73,6 +75,16 @@
               <svg class="icon"><use href="#terminal"/></svg>
               <span><strong>Codex</strong><small id="codex-status">Checking hooks…</small></span>
               <input disabled type="checkbox" role="switch" aria-label="Codex" id="codex">
+            </label>
+            <label class="row">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M12 2Q13 11 22 12Q13 13 12 22Q11 13 2 12Q11 11 12 2Z"/></svg>
+              <span><strong>Gemini CLI</strong><small id="gemini-status">Checking hooks…</small></span>
+              <input disabled type="checkbox" role="switch" aria-label="Gemini CLI" id="gemini">
+            </label>
+            <label class="row">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M12 2 21 7V17L12 22 3 17V7ZM3 7 12 12 21 7M12 12V22"/></svg>
+              <span><strong>Cursor</strong><small id="cursor-status">Checking hooks…</small></span>
+              <input disabled type="checkbox" role="switch" aria-label="Cursor" id="cursor">
             </label>
           </div>
           <p class="note" id="trust">These switches apply to all your local projects.</p>
@@ -132,11 +144,22 @@
     <button class="close" aria-label="Close pairing"><svg><use href="#close"/></svg></button>
     <h2 id="pair-title">Connect iMessage</h2>
     <form id="token-form" autocomplete="off">
-      <div data-for="imessage">
-        <p>Use your own address from <b>Settings → Apps → Messages → Send &amp; Receive</b> on your iPhone. Sign in to Messages on this Mac first.</p>
-        <label for="address">iMessage email or phone number</label>
+      <div data-for="ntfy" hidden>
+        <p>Install <a href="https://ntfy.sh/" target="_blank" rel="noreferrer">ntfy ↗</a> on your phone and allow notifications. Tap <b>+</b> and subscribe to this exact topic on ntfy.sh before sending the code.</p>
+        <label for="topic">Your generated topic</label>
+        <input id="topic" readonly spellcheck="false">
+        <button type="button" class="outline" id="copy-topic">Copy topic</button>
+        <p class="note">Keep it private. Anyone with this name can read or send notifications. Only reminders go through ntfy.</p>
+      </div>
+      <div data-for="mail" hidden>
+        <p>Send reminders from Apple Mail on this Mac. Check the sending account in Mail → Settings → Composing. Allow Mail automation if prompted.</p>
+        <p class="note">Use an inbox with notifications enabled on your phone. Nudge doesn’t read your mail.</p>
+      </div>
+      <div data-for="imessage mail">
+        <p data-for="imessage">Use your own address from <b>Settings → Apps → Messages → Send &amp; Receive</b> on your iPhone. Sign in to Messages on this Mac first.</p>
+        <label id="address-label" for="address">iMessage email or phone number</label>
         <input id="address" autocomplete="off" placeholder="you@example.com or +14155550123" autocapitalize="off" spellcheck="false">
-        <p class="note">Use an iMessage email to avoid carrier text fallback. If macOS asks, allow Messages automation. Self-messages can arrive silently, so check the conversation too.</p>
+        <p class="note" data-for="imessage">Use an iMessage email to avoid carrier text fallback. If macOS asks, allow Messages automation. Self-messages can arrive silently, so check the conversation too.</p>
       </div>
       <div data-for="slack" hidden>
         <p><a href="https://api.slack.com/apps" target="_blank" rel="noreferrer">Create a Slack app <svg><use href="#arrow"/></svg></a> in your workspace. Choose <b>From a manifest</b>, paste the JSON below and install the app.</p>
@@ -192,12 +215,12 @@
     <button class="close" aria-label="Close guide"><svg><use href="#close"/></svg></button>
     <h2>Setup guide</h2>
     <h3>Connect your phone</h3>
-    <p>Choose one messaging app, then Connect. Verify delivery before leaving the laptop. Once paired, you can turn on Enable replies with a test question. To switch apps, disconnect the current one first.</p>
+    <p>Email and ntfy send reminders only. Choose one messaging app, then Connect. Verify delivery before leaving the laptop. Once paired, you can turn on Enable replies with a test question. To switch apps, disconnect the current one first.</p>
     <h3>Turn on your tools</h3>
     <p>Enable each tool and restart it. In Codex, review the new commands in <code>/hooks</code> or Settings → Hooks. Confirm only the ones you trust. Hosted sessions may skip local hooks.</p>
     <h3>Answer from anywhere</h3>
     <p>Keep the laptop awake and online. Follow the reply instructions in the message. A second simultaneous request gets a reminder. Permissions stay on your laptop. <a href="https://github.com/bhnsadhu/nudge/blob/main/docs/guide.md" target="_blank" rel="noreferrer">Read the app guides ↗</a></p>
-    <p>Claude Code can fill a question directly. Codex receives your answer as feedback and may show “Blocked by hook.” The model decides how to continue.</p>
+    <p>Gemini CLI and Cursor support reminders. Claude Code can fill a question directly. Codex receives your answer as feedback and may show “Blocked by hook.” The model decides how to continue.</p>
     <h3>Other tools</h3>
     <p>Run <code>nudge remind</code> for an alert or <code>nudge ask "Which theme?"</code> for a text reply in a script. Never run the reply as a command.</p>
   </dialog>

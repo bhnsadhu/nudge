@@ -8,6 +8,8 @@ import { startServer } from '../src/server.mjs';
 import { load } from '../src/state.mjs';
 
 const forms = {
+  ntfy: {},
+  mail: { address: 'reader@example.com' },
   imessage: { address: 'phone@example.com' },
   slack: { token: 'xoxb-' + 's'.repeat(32), 'user-id': 'U123ABC456' },
   discord: { token: 'd'.repeat(60), 'user-id': '111111111111111111', 'channel-id': '222222222222222222' },
@@ -94,7 +96,7 @@ async function check(browser, url, home) {
       return Math.abs(x('h1') - x('.brand')) < 1 && Math.abs(x('h1') - x('.apps h2')) < 1;
     }), true);
     await page.click('#try');
-    for (const kind of Object.keys(forms)) {
+    for (const kind of ['imessage','slack','discord','telegram']) {
       await page.click('[data-app="' + kind + '"]');
       await page.click('[data-answer="Card"]');
       await page.waitForSelector('#replay');
@@ -116,7 +118,11 @@ async function check(browser, url, home) {
   assert.equal(new URL(page.url()).pathname, '/setup');
   await request('tool', () => page.click('#codex'));
   await request('tool', () => page.click('#claude'));
+  await request('tool', () => page.click('#gemini'));
+  await request('tool', () => page.click('#cursor'));
   await page.reload();
+  await page.waitForSelector('#cursor:checked');
+  assert.ok(await page.isChecked('#gemini'));
   await page.waitForSelector('#claude:checked');
   assert.ok(await page.isChecked('#codex'));
   console.log('Passed local setup navigation, tool switches and demo at five widths');
@@ -153,6 +159,15 @@ async function check(browser, url, home) {
       assert.equal(kindOf(load(home).phone), kind);
       assert.equal(load(home).mode, 'remind');
       await request('test', () => page.click('#test'));
+      if (kind === 'ntfy' || kind === 'mail') {
+        assert.deepEqual(deliveries, [[kind, false]]);
+        assert.ok(await page.isDisabled('#reply'));
+        await page.click('#connect');
+        await request('disconnect', () => page.click('#remove'));
+        await page.waitForSelector('#connect:enabled');
+        assert.equal(load(home).phone, null);
+        continue;
+      }
       await page.click('#reply');
       await page.waitForSelector('#verify');
       await layout(kind + ' confirmation');
@@ -179,7 +194,7 @@ async function check(browser, url, home) {
       assert.equal(load(home).phone, null);
     }
     await layout('disconnected');
-    console.log(`Passed all four pairing flows at ${width}px`);
+    console.log(`Passed all six pairing flows at ${width}px`);
   }
 }
 

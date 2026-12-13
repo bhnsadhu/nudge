@@ -153,3 +153,18 @@ form button{width:100%}
   #apps{gap:4px}
 }
 #manifest-json{display:block;width:100%;resize:vertical}
+:root{--accent:#ffa47f}
+.brand{font-weight:670;letter-spacing:-.055em}
+.brand img{width:28px;height:28px}
+input[role=switch]:checked{background:#ff602b}
+input[role=switch]:checked:before{background:white}
+#copy-topic{margin:12px 0;width:auto}
+#topic{font:12px/1.5 ui-monospace,monospace}
+#demo button{color:#fafafa;background:#313135}
+#demo button:hover{background:#3c3c42}
+#demo .outgoing{background:#174fd5}
+@media(min-width:731px){aside{position:sticky;top:25px}}
+@media(max-width:890px){
+  #apps{display:grid;grid-template-columns:repeat(3,1fr)}
+  #apps button[aria-pressed=true]{background:#ffffff06}
+}

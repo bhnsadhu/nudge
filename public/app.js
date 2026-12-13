@@ -5,6 +5,8 @@ if (/^#[\w-]{24}$/.test(location.hash)) {
 }
 const key = sessionStorage.getItem('setup');
 const apps = {
+  mail: { name: 'Email', detail: 'Reminders from Apple Mail on this Mac.', reminders: true },
+  ntfy: { name: 'ntfy', detail: 'Push reminders on iPhone and Android.', reminders: true },
   imessage: {
     name: 'iMessage', detail: 'Send through Messages on this Mac.',
     tip: 'Start your reply with the six-digit code and a space. Self-messages can arrive silently. Check Messages on your iPhone.',
@@ -27,7 +29,8 @@ const apps = {
   },
 };
 let state, selected, busy = false, attempt = 0;
-const controls = ['claude', 'codex', 'desktop', 'reply', 'wait', 'connect', 'test'];
+const tools = ['claude', 'codex', 'gemini', 'cursor'];
+const controls = [...tools, 'desktop', 'reply', 'wait', 'connect', 'test'];
 const tabs = [...document.querySelectorAll('#apps button')];
 
 async function api(path, body = {}) {
@@ -55,7 +58,7 @@ function display(data) {
   state = data;
   selected = state.kind ?? selected ?? (state.mac ? 'imessage' : 'telegram');
   const app = apps[selected];
-  const unsupported = selected === 'imessage' && !state.mac;
+  const unsupported = ['imessage', 'mail'].includes(selected) && !state.mac;
   for (const id of controls) el(id).disabled = busy;
   for (const tab of tabs) {
     tab.setAttribute('aria-pressed', tab.dataset.kind === selected);
@@ -63,6 +66,11 @@ function display(data) {
   }
   for (const [id, tool] of Object.entries(state.tools)) {
     el(id).checked = tool.installed;
+    if (['cursor', 'gemini'].includes(id)) {
+      el(id + '-status').textContent = (tool.installed ? 'Installed' : 'Off') +
+        (id === 'gemini' ? ' · Question and permission reminders' : ' · Question reminders');
+      continue;
+    }
     el(id + '-status').textContent = tool.installed
       ? (id === 'codex' ? 'Installed · Review Nudge in /hooks.' : 'Installed · Restart after changing hooks.')
       : (tool.detected ? 'Settings found on this computer.' : 'Enable to install user-level hooks.');
@@ -70,18 +78,18 @@ function display(data) {
   el('destination').textContent = app.name;
   el('destination-icon').firstElementChild.setAttribute('href', selected === 'telegram' ? '#plane' : '#message');
   el('paired').textContent = state.kind ? (state.username ? 'Connected to @' + state.username : 'Connected · Disconnect to switch apps.')
-    : unsupported ? 'iMessage needs a Mac running Messages.' : app.detail;
+    : unsupported ? app.name + ' requires a Mac.' : app.detail;
   el('connect').textContent = state.kind ? 'Disconnect' : 'Connect';
   el('connect').disabled = busy || (!state.kind && unsupported);
   el('connect').className = state.kind ? 'outline' : 'primary';
   el('desktop').checked = state.desktop;
   el('test').disabled = busy || !(state.kind || state.desktop);
   el('test').querySelector('span').textContent = state.kind ? 'Test ' + app.name : 'Test desktop';
-  el('reply').disabled = busy || !state.kind;
+  el('reply').disabled = busy || !state.kind || Boolean(app.reminders);
   el('reply').checked = state.mode === 'reply';
   el('time-row').hidden = state.mode !== 'reply';
   el('wait').value = state.wait;
-  el('behavior').textContent = !state.kind ? 'Connect an app to test replies.' :
+  el('behavior').textContent = app.reminders ? app.name + ' sends reminders only.' : !state.kind ? 'Connect an app to test replies.' :
     state.mode === 'reply' ? 'Supported questions go to ' + app.name + '.' : 'Reminders only. Enable replies with a test.';
 }
 
@@ -103,7 +111,7 @@ async function change(path, body, message) {
   }
 }
 
-for (const id of ['claude', 'codex']) {
+for (const id of tools) {
   el(id).onchange = () => change('tool', { tool: id, enabled: el(id).checked },
     'Restart your tool to reload hooks.' + (id === 'codex' && el(id).checked ? ' Review Nudge in /hooks.' : ''));
 }
@@ -122,7 +130,7 @@ tabs.forEach(tab => {
     selected = tab.dataset.kind;
     notice();
     display(state);
-    preview();
+    preview(Boolean(apps[selected].reminders));
   };
 });
 el('guide').onclick = () => el('help').showModal();
@@ -153,6 +161,13 @@ el('connect').onclick = () => {
   el('user-label').textContent = selected === 'discord' ? 'Your user ID' : 'Your member ID';
   el('manifest').textContent = 'Copy Slack manifest';
   el('manifest-json').hidden = true;
+  el('copy-topic').textContent = 'Copy topic';
+  if (selected === 'ntfy') {
+    const random = crypto.getRandomValues(new Uint8Array(16));
+    el('topic').value = 'nudge-' + Array.from(random, byte => byte.toString(16).padStart(2, '0')).join('');
+  }
+  el('address-label').textContent = selected === 'mail' ? 'Your email address' : 'iMessage email or phone number';
+  el('address').placeholder = selected === 'mail' ? 'you@example.com' : 'you@example.com or +14155550123';
   for (const group of pair.querySelectorAll('[data-for]')) {
     group.hidden = !group.dataset.for.split(' ').includes(selected);
     for (const input of group.querySelectorAll('input')) {
@@ -169,6 +184,12 @@ pair.onclose = () => {
   el('qr').removeAttribute('src');
   el('open-bot').removeAttribute('href');
   if (!state.kind) api('cancel').then(display).catch(error => notice(error.message, true));
+};
+el('copy-topic').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(el('topic').value);
+    el('copy-topic').textContent = 'Copied';
+  } catch { el('topic').select(); }
 };
 el('manifest').onclick = async () => {
   const manifest = {
@@ -193,7 +214,7 @@ async function checkPairing(id, code) {
     if (data.kind) {
       display(data);
       pair.close();
-      notice(apps[selected].name + ' connected. Turn on Enable replies to test replies.');
+      notice(apps[selected].name + (apps[selected].reminders ? ' connected for reminders.' : ' connected. Use Enable replies to test a phone answer.'));
       return;
     }
     if (code) throw new Error('Try a new pairing code.');
@@ -208,7 +229,7 @@ el('token-form').onsubmit = async event => {
   el('next').textContent = 'Connecting…';
   pairError('');
   try {
-    const data = await api('pair', { kind: selected, token: el('token').value, address: el('address').value,
+    const data = await api('pair', { kind: selected, topic: el('topic').value, token: el('token').value, address: el('address').value,
       userId: el('user-id').value, channelId: el('channel-id').value });
     if (id !== attempt || !pair.open) return;
     el('token-form').reset();
@@ -294,6 +315,8 @@ function verify(retest = false) {
 
 function preview(reminder = false, answer) {
   const app = apps[selected];
+  el('question').disabled = Boolean(app.reminders);
+  if (app.reminders) reminder = true;
   el('preview-app').textContent = app.name;
   el('question').setAttribute('aria-pressed', !reminder);
   el('reminder').setAttribute('aria-pressed', reminder);

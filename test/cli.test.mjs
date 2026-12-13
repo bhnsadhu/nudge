@@ -37,6 +37,7 @@ function fixture(t, response = 'ok') {
   const env = { ...process.env, HOME: home, USERPROFILE: home, TEST_RESPONSE: response };
   delete env.CLAUDE_CONFIG_DIR;
   delete env.CODEX_HOME;
+  delete env.GEMINI_CLI_HOME;
   delete env.NODE_OPTIONS;
   const run = (...args) => {
     const result = spawnSync(process.execPath, [

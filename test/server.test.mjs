@@ -136,7 +136,8 @@ test('malformed, oversized and invalid settings requests leave existing preferen
   const initial = await api('status');
   assert.deepEqual(initial, {
     desktop: true, mode: 'remind', wait: 180, kind: null, mac: process.platform === 'darwin', username: null,
-    tools: { claude: { detected: false, installed: false }, codex: { detected: false, installed: false } },
+    tools: Object.fromEntries(['claude', 'codex', 'gemini', 'cursor'].map(name =>
+      [name, { detected: false, installed: false }])),
   });
   await api('test');
   assert.equal(notifications.length, 1);
@@ -312,3 +313,32 @@ test('pairing codes expire, stop after five guesses and cannot be replayed', asy
   await api('check', { code }, 400);
   assert.equal(load(home).phone, null);
 });
+
+for (const phone of [{ kind: 'mail', address: 'private@example.org' },
+  { kind: 'ntfy', topic: 'nudge-' + '0a'.repeat(16) }]) {
+  test(phone.kind + ' pairs only for reminders and refuses any attempt to share questions', async t => {
+    const messages = [];
+    const { api, home } = await fixture(t, target => {
+      assert.deepEqual(target, phone);
+      return {
+        verify: async () => {},
+        send: async (text, interactive) => {
+          assert.equal(interactive, false);
+          messages.push(text);
+        },
+      };
+    });
+    await api('pair', phone);
+    const code = messages[0].match(/\b\d{6}\b/)[0];
+    const status = await api('check', { code });
+    assert.equal(status.kind, phone.kind);
+    assert.ok(!JSON.stringify(status).includes(phone.address || phone.topic));
+    assert.equal(load(home).mode, 'remind');
+    await api('test');
+    await api('enable-replies', { confirm: phone.kind }, 400);
+    await api('settings', { mode: 'reply', desktop: true, wait: 60 }, 400);
+    assert.equal(messages.length, 2);
+    await api('disconnect');
+    assert.equal(load(home).phone, null);
+  });
+}

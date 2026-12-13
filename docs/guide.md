@@ -15,10 +15,10 @@ If you ran `nudge` without `setup`, choose **Get started**. Keep the private set
 
 1. Choose **Connect** for one app and follow its instructions below. You can keep desktop alerts on too.
 2. Lock your iPhone, choose **Test** and look for a reminder. If it appears only inside the app, check [iPhone notifications](https://support.apple.com/en-us/120681), Focus and the app settings below.
-3. For two-way messaging, choose **Enable replies**. Keep the page open and answer **Dark** or **Light** within one minute. Once the test passes, you can set a 1, 3 or 5 minute reply window. The default is 3 minutes.
+3. For two-way messaging in iMessage, Slack, Discord or Telegram, choose **Enable replies**. Keep the page open and answer **Dark** or **Light** within one minute. Once the test passes, you can set a 1, 3 or 5 minute reply window. The default is 3 minutes.
 4. [Enable your tools](#enable-your-tools), then close the setup tab and press `Ctrl+C` in the setup terminal. Installed hooks keep working.
 
-For [iMessage](#imessage), [Slack](#slack) and [Discord](#discord), enter the six-digit pairing code **on your laptop** within five minutes. [Telegram](#telegram) uses a QR code. For later questions, use the code in your current message wherever you see an example below.
+For [iMessage](#imessage), [Slack](#slack), [Discord](#discord), [Email](#email) and [ntfy](#ntfy), enter the six-digit pairing code **on your laptop** within five minutes. [Telegram](#telegram) uses a QR code. For later questions, use the code in your current message wherever you see an example below.
 
 ## iMessage
 
@@ -57,12 +57,24 @@ Messages you send yourself can sync silently. If you need an audible alert, chec
 
 **Answer** by tapping **Light** or another choice. For free text, use **Reply** on the exact question. Tap **Answer on laptop** to finish locally. Check that the bot is unblocked and the chat is unmuted if messages are missing.
 
+## Email
+
+On a Mac with Apple Mail configured, you can send reminders to an inbox you check on any phone. Mail uses your [default sending account](https://support.apple.com/guide/mail/cpmlprefcomp/mac). Check it first, enter your receiving address and choose **Send pairing code**. Allow [Automation](https://support.apple.com/guide/mac-help/mchl07817563/mac) if macOS prompts you. Nudge never reads the inbox. Check spam folders and push settings if alerts are late.
+
+## ntfy
+
+For push reminders on iPhone or Android, install [ntfy](https://ntfy.sh/), allow notifications and select **ntfy → Connect** on your laptop. Use the **+** in ntfy to subscribe to the generated topic on ntfy.sh. Subscribe before sending the pairing code. The code skips the server cache, so request another if you missed it.
+
+Anyone with your topic name can publish and read messages. Keep it private. The public service has [usage limits](https://docs.ntfy.sh/publish/#limitations) and [uses push providers](https://docs.ntfy.sh/privacy/). Nudge only sends generic reminders, tests and pairing codes here. Answer on your computer.
+
 ## Enable your tools
 
 Turn on each tool in setup and restart it. Changes apply to your user account across local projects. A remote session can only use hooks installed where that session runs.
 
 - **[Claude Code](https://code.claude.com/docs/en/hooks)** loads hooks from `~/.claude/settings.json`. Supported question forms can receive answers directly.
 - **[Codex](https://developers.openai.com/codex/hooks/)** loads hooks from `~/.codex/hooks.json`. Open `/hooks`, inspect the Nudge commands and trust the ones you recognize. Review changed commands again after updates. A question can show “Blocked by hook” because Nudge returns your answer as feedback. The tool decides how to proceed.
+- **[Gemini CLI](https://geminicli.com/docs/hooks/reference/)** uses user hooks in `~/.gemini/settings.json`. Permission notifications and responses ending in a question mark trigger reminders.
+- **[Cursor](https://cursor.com/docs/agent/hooks)** uses `~/.cursor/hooks.json`. A response ending in a question mark triggers a reminder. Other pauses may be silent.
 
 Try asking the tool to offer a choice between two themes. A short final paragraph ending in a question mark can also trigger a phone question. Nudge relies on tool events. A silent stall or a prompt from an unrelated program won’t automatically trigger it.
 
@@ -72,8 +84,8 @@ Try asking the tool to offer a choice between two themes. A short final paragrap
 | --- | --- |
 | `nudge setup --no-open` | Prints the local setup link for manual opening. |
 | `nudge status` | Shows installed hooks, destinations and reply settings. |
-| `nudge enable claude` or `nudge enable codex` | Installs or refreshes one tool’s hooks. Omit the tool for both. Restart afterward. |
-| `nudge disable all` | Removes Nudge’s hooks for both tools. Substitute `claude` or `codex` to remove one. |
+| `nudge enable claude` or `nudge enable codex` | Installs or refreshes one tool’s hooks. Use `gemini` or `cursor` for reminder hooks. Omit the tool for all four. Restart afterward. |
+| `nudge disable all` | Removes Nudge’s hooks for all tools. Substitute a tool name to remove one. |
 | `nudge test` | Sends a test alert to each enabled destination. Use **Test** in setup to check two-way delivery when replies are on. |
 | `nudge remind` | Sends a generic reminder from any script. |
 | `nudge ask "Which theme?"` | Waits for a phone reply and prints the answer. Exits unsuccessfully if no answer arrives. |
@@ -83,7 +95,7 @@ Try asking the tool to offer a choice between two themes. A short final paragrap
 
 Permissions and plan approvals always stay local. Long questions and possible secrets can produce a generic reminder. Only one question session can wait for replies at a time. Other sessions send reminders. A multi-part question shares one time limit. Once it expires, continue on the laptop.
 
-If `nudge ask` works but hooks do not, check `nudge status`, restart the tool and review hook trust. If you use `CLAUDE_CONFIG_DIR` or `CODEX_HOME`, run setup with the same absolute paths. After a Node or Nudge update, rerun `nudge enable` for the tools you use. This refreshes the executable path and the hook files in `~/.local/share/nudge/src/`.
+If `nudge ask` works but hooks do not, check `nudge status`, restart the tool and review hook trust. If you use `CLAUDE_CONFIG_DIR`, `CODEX_HOME` or `GEMINI_CLI_HOME`, run setup with the same absolute paths. After a Node or Nudge update, rerun `nudge enable` for the tools you use. This refreshes the executable path and the hook files in `~/.local/share/nudge/src/`.
 
 ## Privacy and disconnecting
 

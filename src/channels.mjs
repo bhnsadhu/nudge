@@ -1,9 +1,12 @@
+import { mail, validateMail } from './mail.mjs';
+import { ntfy, validateNtfy } from './ntfy.mjs';
 import { discord, validateDiscord } from './discord.mjs';
 import { slack, validateSlack } from './slack.mjs';
 import { imessage, validateIMessage } from './imessage.mjs';
 import { askPhone, send, telegram } from './telegram.mjs';
 
-export const names = { imessage: 'iMessage', slack: 'Slack', discord: 'Discord', telegram: 'Telegram' };
+export const names = { imessage: 'iMessage', slack: 'Slack', discord: 'Discord', telegram: 'Telegram', mail: 'Email', ntfy: 'ntfy' };
+export const supportsReplies = phone => ['imessage', 'slack', 'discord', 'telegram'].includes(kindOf(phone));
 
 // Existing Telegram connections have no kind field.
 export const kindOf = phone => phone ? (phone.kind ?? 'telegram') : null;
@@ -12,6 +15,8 @@ export function validPhone(phone) {
   if (!phone || typeof phone !== 'object' || Array.isArray(phone)) return false;
   switch (kindOf(phone)) {
     case 'imessage': return validateIMessage(phone);
+    case 'mail': return validateMail(phone);
+    case 'ntfy': return validateNtfy(phone);
     case 'slack': return validateSlack(phone);
     case 'discord': return validateDiscord(phone);
     case 'telegram': return Number.isSafeInteger(phone.chatId) && phone.chatId > 0 &&
@@ -25,6 +30,8 @@ export function channelFor(phone, { call, makeChannel } = {}) {
   if (makeChannel) return makeChannel(phone);
   switch (kindOf(phone)) {
     case 'imessage': return imessage(phone);
+    case 'mail': return mail(phone);
+    case 'ntfy': return ntfy(phone);
     case 'slack': return slack(phone);
     case 'discord': return discord(phone);
     case 'telegram': {

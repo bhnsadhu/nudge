@@ -1,3 +1,4 @@
+import { validEmailAddress } from './mail.mjs';
 import { execFile } from 'node:child_process';
 import { randomInt, randomUUID } from 'node:crypto';
 import { homedir } from 'node:os';
@@ -8,11 +9,7 @@ export function validateIMessage(phone) {
   if (phone?.kind !== 'imessage' || typeof phone.address !== 'string') return false;
   const address = phone.address;
   if (/^\+[1-9]\d{7,14}$/.test(address)) return true;
-  if (address.length > 254 || address.includes('..')) return false;
-  const [local, domain, extra] = address.split('@');
-  return extra === undefined && local.length <= 64 && /^[a-z0-9_+%-][a-z0-9._+%-]*$/i.test(local) &&
-    !local.endsWith('.') && typeof domain === 'string' && /\.[a-z]{2,63}$/i.test(domain) &&
-    domain.split('.').every(label => /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/i.test(label));
+  return validEmailAddress(address);
 }
 
 // Keep both the destination and the prompt out of the script source and process arguments.
