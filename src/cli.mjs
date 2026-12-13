@@ -67,6 +67,7 @@ async function testDelivery({ desktop, phone }) {
 }
 
 async function main([command = 'setup', arg, ...extra]) {
+  const showHome = process.argv.length === 2;
   if (command === '--no-open' && arg === undefined) [command, arg] = ['setup', '--no-open'];
   if (extra.length || (arg !== undefined && !['setup', 'enable', 'disable', 'ask'].includes(command))) {
     throw new Error('Unexpected argument. Run nudge --help.');
@@ -75,7 +76,8 @@ async function main([command = 'setup', arg, ...extra]) {
   if (command === 'setup') {
     if (arg !== undefined && arg !== '--no-open') throw new Error('Use nudge setup [--no-open].');
     const { startServer } = await import('./server.mjs');
-    const { url } = await startServer();
+    const setup = await startServer();
+    const url = showHome ? setup.url : setup.url.replace('/#', '/setup#');
     console.log(`Open this private setup link on this computer.\n\n  ${url}\n\nPress Ctrl+C to close setup. Hooks work independently.`);
     if (!arg) openBrowser(url);
     return;

@@ -4,3 +4,4 @@ coverage/
 .DS_Store
 .taste-skill/
 .env*
+dist/

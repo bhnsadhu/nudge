@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Get a message when a terminal needs you. Reply from iMessage, Slack, Discord or Telegram while your computer keeps working.">
+  <title>Nudge – Answer your terminal from your phone</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="home.css">
+  <script src="home.js" defer></script>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="arrow" viewBox="0 0 20 20"><path d="M3 10h14m-5.5-5.5L17 10l-5.5 5.5"/></symbol>
+  <symbol id="chev" viewBox="0 0 20 20"><path d="m8 6 4 4-4 4"/></symbol>
+  <symbol id="code" viewBox="0 0 20 20"><path d="m5 6-4 4 4 4m10-8 4 4-4 4m-3-11L8 17"/></symbol>
+  <symbol id="term" viewBox="0 0 20 20"><rect x="1.5" y="2.5" width="17" height="15" rx="3"/><path d="m5.5 7 3 3-3 3m5 0h4"/></symbol>
+  <symbol id="screen" viewBox="0 0 20 20"><rect x="3" y="3" width="14" height="11" rx="2"/><path d="M1 16h18"/></symbol>
+  <symbol id="device" viewBox="0 0 20 20"><rect x="5" y="1.5" width="10" height="17" rx="2"/><path d="M9 15.5h2"/></symbol>
+  <symbol id="msg" viewBox="0 0 20 20"><path d="M6 16 2 18l1.1-4A7.7 7.7 0 0 1 2 10a8 7.5 0 1 1 4 6Z"/></symbol>
+  <symbol id="bell" viewBox="0 0 20 20"><path d="M5 7a5 5 0 1 1 10 0c0 6 3 6 2 7H3c-1-1 2-1 2-7Zm3 10q2 2 4 0"/></symbol>
+  <symbol id="dot" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l2.5 2"/></symbol>
+  <symbol id="check" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7.5"/><path d="m6.5 10 2.3 2.3 4.8-5"/></symbol>
+  <symbol id="again" viewBox="0 0 20 20"><path d="M3 3v5h5M3 8a7 7 0 1 1 1 6"/></symbol>
+  <symbol id="bars" viewBox="0 0 20 20"><path d="M2 7h16M2 13h16"/></symbol>
+  <symbol id="wave" viewBox="0 0 20 20"><path d="M2 9v2m4-5v8m4-12v16m4-12v8m4-5v2"/></symbol>
+  <symbol id="imessage" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 2C5.9 2 1 6.1 1 11.3c0 3 1.7 5.8 4.5 7.5q0 2-2.3 3.3c2.1.1 4.2-.5 6-1.8.9.2 1.9.3 2.8.3 6.1 0 11-4.2 11-9.3S18.1 2 12 2Z"/></symbol>
+  <symbol id="slack" viewBox="0 0 24 24"><g fill="currentColor" stroke="none"><path id="s" d="M9 1a2.3 2.3 0 0 0 0 4.6h2.3V3.3A2.3 2.3 0 0 0 9 1ZM3.3 6.7a2.3 2.3 0 0 0 0 4.6H9a2.3 2.3 0 0 0 0-4.6Z"/><use href="#s" transform="rotate(90 12 12)"/><use href="#s" transform="rotate(180 12 12)"/><use href="#s" transform="rotate(270 12 12)"/></g></symbol>
+  <symbol id="discord" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" stroke="none" d="M5 4 9 3l.8 1.5a18 18 0 0 1 4.4 0L15 3l4 1q4 5 4.8 13.5Q21 20 17 21l-1.3-2 2.2-1.2-.5-.4a13 13 0 0 1-10.8 0l-.5.4L8.3 19 7 21q-4-1-6.8-3.5Q1 9 5 4Zm3.3 6a1.9 2.3 0 1 0 .01 0Zm7.4 0a1.9 2.3 0 1 0 .01 0Z"/></symbol>
+  <symbol id="telegram" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M2 11 21 3q2-.8 1.6 1.4l-3.3 16q-.5 2-2.2.9l-6.7-5q-.9-.7 0-1.6l7-7q.3-.6-.4-.3L7.7 13.5q-1 .6-2.1.2L2 12.6Q0 12 2 11Z"/></symbol>
+</svg>
+<a class="skip" href="#main">Skip to content</a>
+<a class="announcement" href="#apps"><div class="wrap">
+  <strong>Nudge for iPhone</strong><span>Answer in the apps you already use.</span>
+  <b><span>Explore integrations</span><span>See apps</span> <svg><use href="#arrow"/></svg></b>
+</div></a>
+<div class="frame">
+  <header><div class="wrap flex">
+    <a class="brand" href="#main"><img src="mark.svg" width="22" height="22" alt="">Nudge</a>
+    <nav id="nav">
+      <a href="#demo">Demo</a><a href="#apps">Integrations</a><a href="#flow">How it works</a><a href="#privacy">Privacy</a>
+      <a href="https://github.com/bhnsadhu/nudge/blob/main/docs/guide.md">Docs</a>
+    </nav>
+    <div class="actions">
+      <a class="repo" href="https://github.com/bhnsadhu/nudge">GitHub</a>
+      <button class="cta small" data-start>Get started</button>
+      <button aria-controls="nav" aria-expanded="false" aria-label="Menu" id="menu"><svg><use href="#bars"/></svg></button>
+    </div>
+  </div></header>
+  <main id="main">
+    <section class="wrap hero">
+      <h1>When your terminal needs you,<br>answer from your phone</h1>
+      <div class="actions">
+        <button class="cta" data-start>Get started</button>
+        <a class="cta muted" href="#demo" id="try">Try the demo</a>
+        <a class="news" href="https://github.com/bhnsadhu/nudge/blob/main/docs/guide.md#imessage"><strong>New</strong> iMessage for Mac <svg><use href="#arrow"/></svg></a>
+      </div>
+    </section>
+    <section class="wrap show" id="demo" aria-label="Interactive example. No messages are sent.">
+      <div class="stack">
+        <div class="board">
+          <div class="rail" aria-hidden="true">
+            <img src="mark.svg" width="15" height="15" alt="">
+            <svg><use href="#term"/></svg><svg><use href="#msg"/></svg><svg><use href="#bell"/></svg><svg><use href="#wave"/></svg>
+          </div>
+          <div class="side">
+            <div class="side-head">Workspace <span>Demo</span></div>
+            <div class="group">Sessions</div>
+            <div class="item selected"><svg><use href="#term"/></svg>Checkout flow<i></i></div>
+            <div class="item"><svg><use href="#check"/></svg>Dark mode</div>
+            <div class="item"><svg><use href="#check"/></svg>Search filters</div>
+            <div class="group">Message via</div>
+            <div class="pick" role="group" aria-label="Example app">
+              <button data-app="imessage" aria-pressed="true"><svg><use href="#imessage"/></svg>iMessage</button>
+              <button data-app="slack" aria-pressed="false"><svg><use href="#slack"/></svg>Slack</button>
+              <button data-app="discord" aria-pressed="false"><svg><use href="#discord"/></svg>Discord</button>
+              <button data-app="telegram" aria-pressed="false"><svg><use href="#telegram"/></svg>Telegram</button>
+            </div>
+          </div>
+          <div class="session">
+            <div class="crumb">
+              <svg><use href="#code"/></svg> Project <svg><use href="#chev"/></svg> <svg><use href="#term"/></svg> Checkout flow
+              <span><svg><use href="#screen"/></svg> MacBook Pro</span>
+            </div>
+            <div class="modes" role="group" aria-label="Example type">
+              <button aria-pressed="true" id="question">Question</button>
+              <button aria-pressed="false" id="reminder">Reminder</button>
+              <button id="restart" title="Reset demo" aria-label="Reset demo"><svg><use href="#again"/></svg></button>
+            </div>
+            <div class="task">
+              <div class="tile"><svg><use href="#term"/></svg></div>
+              <h2>Checkout flow</h2>
+              <span class="waiting"><i></i><span id="progress">Waiting for input</span></span>
+              <div class="log">
+                <p><svg><use href="#check"/></svg> Updated cart layout</p>
+                <p><svg><use href="#check"/></svg> Added payment form</p>
+                <p id="work"><svg><use href="#dot"/></svg> Choose a default payment method</p>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="chat">
+          <div class="chat-head"><svg class="channel"><use href="#imessage"/></svg><span id="channel-name">iMessage</span><em>·</em> <svg><use href="#device"/></svg> iPhone <span class="demo-label">Preview</span></div>
+          <div class="incoming">
+            <div class="person"><img src="mark.svg" width="16" height="16" alt="">Nudge <time>Now</time></div>
+            <p id="prompt">Which payment method should appear first?</p>
+            <div id="hint"></div>
+          </div>
+          <div id="answers">
+            <button data-answer="Apple Pay">Apple Pay</button><button data-answer="Card">Card</button>
+          </div>
+          <div id="receipt" aria-live="polite" hidden></div>
+          <button id="replay" hidden><svg><use href="#again"/></svg> Try again</button>
+        </div>
+      </div>
+    </section>
+    <section id="apps" class="wrap apps">
+      <h2>Works with</h2>
+      <div class="logos">
+        <button data-preview="imessage"><svg><use href="#imessage"/></svg>iMessage</button>
+        <button data-preview="slack"><svg><use href="#slack"/></svg>Slack</button>
+        <button data-preview="discord"><svg><use href="#discord"/></svg>Discord</button>
+        <button data-preview="telegram"><svg><use href="#telegram"/></svg>Telegram</button>
+      </div>
+    </section>
+    <section class="section" id="flow">
+      <div class="wrap">
+        <h2>Walk away from your laptop.<br><span>Keep your session moving.</span></h2>
+        <div class="features">
+          <article>
+            <div class="art"><div class="terminal"><div><i></i><i></i><i></i></div><code>$ nudge ask <span>"Which theme?"</span></code></div></div>
+            <p><strong>Catch the pause.</strong> A local hook spots a question. You can also ask for input from a script.</p>
+          </article>
+          <article>
+            <div class="art"><div class="notification"><img src="mark.svg" width="28" height="28" alt=""><p><strong>Nudge</strong><time>now</time><br>Which theme?</p></div></div>
+            <p><strong>Get a message.</strong> Choose one chat app. Start with a simple reminder, or turn on questions and replies.</p>
+          </article>
+          <article>
+            <div class="art"><div class="resume"><div>Dark</div><p><svg><use href="#check"/></svg> Reply received</p></div></div>
+            <p><strong>Keep things moving.</strong> Send a choice or a short answer. Nudge passes it back to the waiting session.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+    <section id="privacy" class="section">
+      <div class="wrap facts"><h2>On your machine.<br><span>Under your control.</span></h2>
+        <div>
+          <details open><summary>What leaves my laptop?</summary>
+            <p>Reminders say which tool needs you. If you enable replies, your chat app also receives supported questions and choices. Keep the conversation private. Nudge stores your connection locally.</p>
+          </details>
+          <details><summary>Do I need to leave a website open?</summary>
+            <p>You can close setup once you’re connected. Keep your laptop awake and online. The tool you’re running listens for your reply for up to five minutes.</p>
+          </details>
+          <details><summary>Can I approve actions from my phone?</summary>
+            <p>Permissions and plan approvals stay on the computer. You’ll get a reminder to return. If you miss a question, you can still answer on your laptop.</p>
+          </details>
+          <details><summary>What does it cost?</summary>
+            <p>Nudge is free to run. You use your existing messaging account and internet connection. For iMessage, use a Mac and a registered email address to avoid carrier text fallback.</p>
+          </details>
+        </div>
+      </div>
+    </section>
+    <section class="finish wrap">
+      <h2>Take the next question with you.</h2>
+      <div class="actions"><button class="cta" data-start>Get started</button><a class="cta muted" href="https://github.com/bhnsadhu/nudge/blob/main/docs/guide.md">Read the guide</a></div>
+    </section>
+  </main>
+  <footer><div class="wrap flex">
+    <a class="brand" href="#main"><img src="mark.svg" width="22" height="22" alt="">Nudge</a>
+    <a href="https://github.com/bhnsadhu/nudge">GitHub</a><a href="https://github.com/bhnsadhu/nudge/issues">Issues</a>
+    <a href="https://github.com/bhnsadhu/nudge/blob/main/docs/guide.md">Setup guide</a>
+  </div></footer>
+</div>
+<dialog aria-labelledby="install-title" id="install">
+  <form method="dialog"><button aria-label="Close">×</button></form>
+  <h2 id="install-title">Set up Nudge</h2>
+  <p>On your laptop, open a terminal with Node.js 20.11 or newer and Git installed. Run this command to open your private setup page.</p>
+  <pre>npx --yes github:bhnsadhu/nudge setup</pre>
+  <button class="cta" id="copy">Copy command</button>
+</dialog>
+</body>
+</html>

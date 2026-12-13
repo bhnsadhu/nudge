@@ -84,7 +84,42 @@ async function check(browser, url, home) {
     assert.deepEqual(errors, []);
   }
 
-  await request('status', () => page.goto(url.replace('/#', '/setup#')));
+  await page.goto(url);
+  assert.equal(new URL(page.url()).hash, '');
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await layout('home');
+    assert.equal(await page.evaluate(() => {
+      const x = selector => document.querySelector(selector).getBoundingClientRect().x;
+      return Math.abs(x('h1') - x('.brand')) < 1 && Math.abs(x('h1') - x('.apps h2')) < 1;
+    }), true);
+    await page.click('#try');
+    for (const kind of Object.keys(forms)) {
+      await page.click('[data-app="' + kind + '"]');
+      await page.click('[data-answer="Card"]');
+      await page.waitForSelector('#replay');
+      assert.match(await page.innerText('#receipt'), /Continuing with Card/);
+      assert.equal(await page.innerText('#progress'), 'Working again');
+      assert.ok(await page.evaluate(() => {
+        const reply = document.querySelector('#replay').getBoundingClientRect();
+        const apps = document.querySelector('.pick').getBoundingClientRect();
+        return reply.right < innerWidth && (reply.bottom < apps.y || reply.x > apps.right);
+      }), 'Demo controls overlap at ' + width);
+      await page.click('#replay');
+    }
+    await page.click('#reminder');
+    assert.equal(await page.isVisible('#answers'), false);
+    await page.click('#question');
+    await layout('demo');
+  }
+  await request('status', () => page.click('header [data-start]'));
+  assert.equal(new URL(page.url()).pathname, '/setup');
+  await request('tool', () => page.click('#codex'));
+  await request('tool', () => page.click('#claude'));
+  await page.reload();
+  await page.waitForSelector('#claude:checked');
+  assert.ok(await page.isChecked('#codex'));
+  console.log('Passed local setup navigation, tool switches and demo at five widths');
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: width === 320 ? 568 : 900 });
     await page.click('#guide');

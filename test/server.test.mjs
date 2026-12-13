@@ -109,7 +109,9 @@ test('setup serves only local assets and requires the setup fragment, origin and
   assert.equal(page.headers['referrer-policy'], 'no-referrer');
   assert.equal(page.headers['x-content-type-options'], 'nosniff');
   assert.match(page.headers['x-robots-tag'], /noindex/);
-  for (const asset of ['/setup', '/style.css', '/app.js', '/mark.svg', '/inter.woff2']) {
+  assert.match(page.text, /data-local/);
+  assert.match((await http('/setup')).text, /Connect iMessage/);
+  for (const asset of ['/home.css', '/home.js', '/style.css', '/app.js', '/mark.svg', '/inter.woff2']) {
     assert.equal((await http(asset)).code, 200);
   }
   const crawler = { headers: { 'user-agent': 'Test gPtBoT/1.0' } };

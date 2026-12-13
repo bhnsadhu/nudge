@@ -15,12 +15,14 @@ function staticFiles() {
   const files = new Map();
   for (const [name, type] of Object.entries({
     'index.html': 'text/html', 'style.css': 'text/css', 'app.js': 'text/javascript',
+    'home.html': 'text/html', 'home.js': 'text/javascript', 'home.css': 'text/css',
     'mark.svg': 'image/svg+xml', 'robots.txt': 'text/plain',
   })) {
     const body = readFileSync(new URL('../public/' + name, import.meta.url));
-    files.set(name === 'index.html' ? '/setup' : '/' + name, [type + '; charset=utf-8', body]);
+    const path = name === 'index.html' ? '/setup' : name === 'home.html' ? '/' : '/' + name;
+    const data = path === '/' ? body.toString().replace('<html lang="en">', '<html lang="en" data-local>') : body;
+    files.set(path, [type + '; charset=utf-8', data]);
   }
-  files.set('/', files.get('/setup'));
   const font = import.meta.resolve('@fontsource-variable/inter/files/inter-latin-standard-normal.woff2');
   files.set('/inter.woff2', ['font/woff2', readFileSync(new URL(font))]);
   return files;

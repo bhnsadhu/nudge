@@ -68,6 +68,7 @@ function display(data) {
       : (tool.detected ? 'Settings found on this computer.' : 'Enable to install user-level hooks.');
   }
   el('destination').textContent = app.name;
+  el('destination-icon').firstElementChild.setAttribute('href', selected === 'telegram' ? '#plane' : '#message');
   el('paired').textContent = state.kind ? (state.username ? 'Connected to @' + state.username : 'Connected · Disconnect to switch apps.')
     : unsupported ? 'iMessage needs a Mac running Messages.' : app.detail;
   el('connect').textContent = state.kind ? 'Disconnect' : 'Connect';
