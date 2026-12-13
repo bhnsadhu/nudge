@@ -1,132 +1,138 @@
-# Psst
+# Nudge
 
-**Answer a waiting terminal from Telegram, or get a reminder to check your laptop.**
+**Get a message when your terminal needs input. Answer on your phone while your laptop keeps working.**
 
-Run this on the computer doing the work with Node.js 20.11+ and Git installed.
+Run `npx --yes github:bhnsadhu/nudge setup` on your laptop. You’ll need Node.js 20.11 or newer and Git. [Choose an app and connect it →](docs/guide.md)
 
-```sh
-npx --yes github:bhnsadhu/auto
-```
-
-Try the **Question** and **Reminder** previews before connecting anything. [Watch the demo and check tool support →](docs/guide.md)
+![Nudge demo showing a checkout question, a phone reply that resumes the terminal, and a reminder for a permission request](docs/screenshots/preview.gif)
 
 ## The problem
 
-You start a long job, put the laptop down and come back to a question that appeared a minute after you left. The process was running the whole time. The work was waiting for you.
+You start a long task, leave your desk and come back to a question that has been waiting the whole time. A completion notification never fires because the task is still open.
 
-**The goal is to get the right question to you while there's still time to answer it.**
+**The goal is to shorten the time between a tool asking for input and the next step starting.** A quick choice can travel back through chat. If a decision needs your attention at the computer, you’ll know to go back.
 
 ## How it works
 
-1. **Pair once.** Choose **Pair phone** in the local setup page. Create a dedicated Telegram bot through [BotFather](https://t.me/BotFather), paste its token into the local form, scan the code and tap **Start**.
-2. **Choose your tools.** Enable the integrations you use, restart those tools and [review any new hooks](docs/guide.md#connect-your-tools). Changes apply across projects.
-3. **Choose what leaves the laptop.** Reminders include the tool name and type of request. Turn on **Answer on phone** to share question text and choices with Telegram.
-4. **Test the connection.** Click **Test phone**. In reply mode, tap a choice or use Telegram's **Reply** on that specific message. Wait for the confirmation in setup.
-5. **Close setup.** Press Ctrl+C in the setup terminal. Leave the laptop awake, online and running the original session. The next question can reach you on another network.
+1. **Pick one destination.** Connect a messaging app, email address or push topic. Keep desktop alerts on if you want a second signal.
+2. **Check delivery.** Enter the pairing code on the laptop or scan the Telegram QR code. Lock your phone and send a test reminder to check the notification.
+3. **Choose how much to share.** Start with reminders. To share questions, select **Enable replies** and answer a sample in the app within one minute.
+4. **Enable your tools.** Review the installed hooks and restart each tool. Close setup when you’re done. Keep the laptop awake and online.
 
-<img src="docs/screenshots/pair.png" width="420" alt="Psst’s dark pairing dialog with BotFather instructions, an empty token field and a Get pairing code button">
+| Destination | What to do when your phone lights up |
+| --- | --- |
+| [iMessage](docs/guide.md#imessage) | Send the request code, a space and your answer. Requires a Mac. |
+| [Slack](docs/guide.md#slack) | Reply in the bot thread or prefix your DM with the request code. |
+| [Discord](docs/guide.md#discord) | Use Reply in a private channel and keep the bot mention on. |
+| [Telegram](docs/guide.md#telegram) | Tap a button or reply directly to the question. |
+| [Email](docs/guide.md#email) | Read a reminder sent from Apple Mail on a Mac. Answer on the laptop. |
+| [ntfy](docs/guide.md#ntfy) | Get a push reminder on iPhone or Android. Answer on the laptop. |
 
-Never share your token, setup link or pairing code. Bot messages travel through Telegram's [cloud chats](https://telegram.org/faq#q-so-how-do-you-encrypt-data). Keep sensitive projects in reminder mode.
+![Local pairing dialog explaining how to send a test code to your own iMessage address](docs/screenshots/pair.png)
+
+[See which tools can receive answers and which send reminders](docs/guide.md#enable-your-tools). Other programs can call `nudge remind` or capture the output of `nudge ask "Which theme?"`. Treat replies as untrusted text.
 
 ## Product decisions
 
 | Decision | Trade-off |
 | --- | --- |
-| Use a personal bot | Each person sets up a bot once. Nobody has to host an inbox or pay for SMS. |
-| Start with reminders | You get a heads-up without forwarding the question. Reply mode needs a separate opt-in. |
-| Keep permissions local | A command, plan review or permission request means a trip to the laptop. A chat message cannot approve one through Psst. |
-| Give each question a deadline | Choose 1, 3 or 5 minutes. A missed window triggers one more reminder and gives control back to the original tool. |
-| Handle one interactive request at a time | If another session asks while you're answering, it sends a reminder. The two sessions can't compete for the same inbox. |
+| Run on the laptop | No Nudge account, hosting bill or inbound internet port. A sleeping computer cannot receive answers. |
+| Start with reminders | A generic alert keeps question text local. Reading a question on your phone requires a separate test. |
+| Keep approvals local | You can change a design choice remotely. Permission requests and plan reviews require a trip back to the computer. |
+| Connect one app at a time | There’s one place to look for an answer. Switching apps requires disconnecting and pairing again. |
+| Bound the wait | Choose **1, 3 or 5 minutes**. The default is **3 minutes**. Late replies cannot change a later session. |
 
 ## Architecture
 
 ```mermaid
 flowchart TD
-  hook["Local hook or script"] --> route["Psst checks the request"]
-  route -->|Question| bot["Telegram chat"]
-  route -->|Reminder| local["Check the laptop"]
-  bot -->|Matching reply| tool["Return answer to tool"]
-  bot -->|Timeout| local
+    A["Tool event or script"] --> B["Local hook or command"]
+    B --> C{"Supported question and replies enabled?"}
+    C -->|No| D["Generic reminder"]
+    C -->|Yes| E{"Inbox available?"}
+    E -->|Busy| D
+    E -->|Yes| F["Send question through chosen app"]
+    F --> G{"Matching reply in time?"}
+    G -->|Yes| H["Return answer to waiting process"]
+    G -->|No| I["Resume on the laptop"]
+    D --> I
 ```
 
-The browser only configures the relay. A hook starts a short-lived process on your computer, makes outbound HTTPS requests to Telegram and exits. Desktop alerts use the operating system. No public endpoint or always-on browser is required.
+The browser talks to a server bound to `127.0.0.1` during setup. The installed hook runs separately and contacts the selected app directly. Credentials stay in a local settings file in plain text. The messaging provider sees the content sent through its service.
 
 ## Hard problems
 
-**Which question did you mean?** A chat can contain yesterday's question and today's. [The reply handler](src/telegram.mjs) checks the sender, private chat and message ID. Buttons also carry a random value specific to that question. In [one test](test/phone.test.mjs), **12 invalid updates** arrive before the valid answer. Only the matching one gets through.
+**Two sessions can ask at the same time.** Two readers of one bot inbox could consume each other’s updates. [The inbox lock](src/state.mjs) publishes a directory with a unique owner ticket. In the [recovery test](test/inbox.test.mjs), **8 workers** compete for a stale lock and **1** takes ownership. The others can still send reminders.
 
-**What happens if you walk back to the laptop?** Selecting **Answer on laptop**, disconnecting or reaching the deadline returns no decision. A form with several questions returns answers only once all its fields are complete. The [routing tests](test/relay.test.mjs) disconnect the phone during a pending reply and verify it has no effect.
+**A reply needs a destination.** A plain “yes” in a busy chat could answer the wrong question. Each adapter checks a message reference, a request code or a one-time button value and the expected conversation. [The relay](src/channels.mjs) checks the deadline and active connection before accepting a result.
 
-**What survives an update?** Package caches can disappear. [The installer](src/install.mjs) points each tool to a stable user-level copy of the hook. Tests enable it twice, remove it twice and compare the remaining settings with the originals.
+**Sending and receiving have different permissions.** Messages on macOS can send a reminder even when the local reply database is inaccessible. [The installed-hook test](test/imessage-runtime.test.mjs) covers the missing-access path with a temporary database. A generic reminder goes out and the question stays local.
 
 ## Results
 
-**36 automated tests** pass with local fixtures. They cover the command line, configuration changes, pairing, reply matching, expiry, cancellation and the setup server.
+- **105 automated tests passed** on macOS. They cover prompt handling, provider responses, cancellation, settings, hook installation, reply matching and timeouts.
+- **24 browser pairing runs passed** across **6 destinations** and **4 viewport widths**. The checks use disposable settings and simulated deliveries. They verify that reminder-only apps cannot enable replies.
+- **5 viewport widths** from **320 to 1440 pixels** passed the interactive demo checks.
 
-**2 interactive tools** were checked on macOS using simulated model responses. One accepted a form answer directly. The other received feedback and continued. [The guide](docs/guide.md#connect-your-tools) explains the difference.
-
-The browser flow was exercised with a simulated Telegram bot. Real phone delivery, mobile latency and time saved haven't been measured.
+These runs do not measure live notification delivery or time saved. Test your own accounts on a locked phone before you rely on them. Self-addressed iMessages can sync silently. Reading replies on a Mac can require Full Disk Access for the program running your tools.
 
 ## How it was built
 
-1. **Install cleanly.** Preserve existing hook groups and make removal repeatable.
-2. **Return a reply.** Map each event to an answerable question or a reminder. Match the reply to its original message.
-3. **Make pairing visible.** Add a local QR code, an interactive preview and a test button.
-4. **Handle a missed alert.** Send a separate reminder when a phone question expires.
+1. **Install without replacing preferences.** Merge named commands into existing user settings and remove only matching entries.
+2. **Return a single answer.** Tie each question to its originating process and give control back when the reply window closes.
+3. **Make pairing local.** Add a browser setup page, short-lived challenges and a real reply check.
+4. **Expand delivery.** Separate the shared question flow from the rules for threads, bot chats, phone messages and one-way alerts.
+5. **Make it testable before pairing.** Build a standalone demo that can run without any account or setup API.
 
 ## Tech stack
 
 | Layer | Technology |
 | --- | --- |
-| Hook runtime | Node.js built-ins, including fetch and file operations |
-| Setup | Loopback HTTP, HTML, CSS, JavaScript, Public Sans and uqr |
-| Messaging | [Telegram Bot API](https://core.telegram.org/bots/api) with outbound long polling |
-| Testing | Node's test runner, temporary home directories and simulated bot updates |
-| Delivery cost | **$0** for the relay using the [free bot platform](https://core.telegram.org/bots/). Existing tools and connectivity keep their usual costs. |
+| Commands, hooks and setup API | Node.js built-ins |
+| Browser UI | HTML, CSS, JavaScript, Inter and local QR generation with uqr |
+| Delivery | HTTPS, native desktop notifications and macOS automation |
+| Storage | Local JSON and a read-only SQLite query for opted-in iMessage answers |
+| Testing | Node test runner and Playwright with Chromium |
 
 ## Run it locally
 
 ```sh
-# Install the setup dependencies in a checkout
-git clone https://github.com/bhnsadhu/auto.git
-cd auto
+# Get the source
+git clone https://github.com/bhnsadhu/nudge.git
+cd nudge
 npm ci
 
-# Open setup in a browser on this computer
+# Run the demo and open setup from Get started
 npm start
 
-# Run offline checks
+# In a second terminal, check the runtime and pairing flows
 npm test
+npx playwright install chromium
+npm run check:ui
 
-# Inspect the current user's configuration
-node src/cli.mjs status
-
-# Ask a question from another program after enabling phone replies
-node src/cli.mjs ask "Which branch should I use?"
-
-# Remove only the hooks installed by Psst
-node src/cli.mjs disable
+# Export the public demo to dist/
+npm run build
 ```
 
-No environment variables or deployment are required. Pairing saves a token in your home directory. [Installation, script examples and removal](docs/guide.md) cover the details.
+No environment file is required. To use an existing Chrome installation for browser checks, set `CHROME_PATH` to its executable. The static export contains the demo and install instructions. Pairing always runs on the laptop.
 
 ## Project structure
 
 ```text
-public/            Setup controls and interactive phone preview
-src/cli.mjs        Commands for setup, testing and scripts
-src/server.mjs     Local API and pairing session
-src/install.mjs    Merge and remove hook definitions
-src/hook.mjs       Read an event and return a decision
-src/prompts.mjs    Identify questions and format replies
-src/relay.mjs      Select the destination
-src/telegram.mjs   Pair the chat and validate answers
-src/state.mjs      Store preferences and coordinate the inbox
-test/              Offline checks
+src/cli.mjs          Entry point for setup and script commands
+src/server.mjs       Local setup API and verification challenges
+src/install.mjs      User-level hook registration
+src/prompts.mjs      Question parsing and reply formatting
+src/relay.mjs        Routing and fallback behavior
+src/channels.mjs     Destination selection and reply handling
+public/              Setup and standalone demo
+test/                Runtime, adapter and configuration tests
+tools/               Browser checks and static export
+docs/guide.md        Connection, privacy and removal instructions
 ```
 
-## What's next
+## What’s next
 
-- An app must expose a local event or call a Psst command. The relay can't detect a silent hang or a prompt inside an unrelated website.
-- A final paragraph ending in a question mark can be optional. Measure unnecessary reminders before changing that rule.
-- Test mobile delivery across Wi-Fi and cellular, then measure how often replies arrive before the deadline.
+- A silent hang can go undetected. Hooks need a supported event, and a final question mark is only a clue.
+- Some tools receive an answer as feedback and decide whether to continue. Test this with your version of the tool.
+- The next measurement is the delay from a real prompt to a locked-phone alert and back to a resumed session for each app.
