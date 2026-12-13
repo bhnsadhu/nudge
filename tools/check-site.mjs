@@ -6,9 +6,9 @@ const site = 'https://nudge.bhanusadhu.com';
 const command = 'npx --yes github:bhnsadhu/nudge setup';
 
 async function verifyExport() {
-  const names = ['index.html', 'home.css', 'home.js', 'mark.svg', 'wave.svg', 'robots.txt', 'inter.woff2', 'inter-license.txt'];
+  const names = ['index.html', 'home.css', 'home.js', 'mark.svg', 'wave.svg', 'robots.txt', 'inter.woff2', 'inter-license.txt', 'reply.html', 'reply.css', 'reply.js'];
   for (const name of names) {
-    const response = await fetch(site + '/' + (name === 'index.html' ? '' : name));
+    const response = await fetch(site + '/' + (name === 'index.html' ? '' : name === 'reply.html' ? 'reply' : name));
     assert.equal(response.status, 200, name);
     assert.ok(Buffer.from(await response.arrayBuffer()).equals(readFileSync(new URL('../dist/' + name, import.meta.url))),
       'Live asset differs from build: ' + name);

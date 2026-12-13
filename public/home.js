@@ -32,7 +32,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') menu(false);
 const apps = {
   ntfy: ['ntfy', '', 'Open the session on your laptop.'],
   mail: ['Email', '', 'Open the session on your laptop.'],
-  imessage: ['iMessage', '482135 ', 'Send 482135, a space, then 1 or 2.'],
+  imessage: ['iMessage', '', 'Tap the private link to answer.'],
   slack: ['Slack', 'P-D5B701 ', 'Reply in the thread or start a DM with P-D5B701.'],
   discord: ['Discord', '', 'Use Reply and keep the bot mention on.'],
   telegram: ['Telegram', '', 'Tap a choice to send your answer.'],
@@ -44,7 +44,7 @@ const choices = [...document.querySelectorAll('[data-answer]')];
 const buttons = [...document.querySelectorAll('[data-app]')];
 
 const descriptions = {
-  imessage: 'Answer in Messages using the code in your chat. Requires a Mac.',
+  imessage: 'Tap a private link in Messages to answer in your browser. Requires a Mac.',
   slack: 'Reply in a private bot thread or start a DM with the request code.',
   discord: 'Use Reply in a private channel and keep the bot mention on.',
   telegram: 'Tap a choice or reply to the exact question in your bot chat.',
@@ -76,14 +76,14 @@ function render(answer) {
   el('work').lastChild.textContent = done ? ' Set ' + answer + ' as default' : reminder ? ' Waiting on laptop' : ' Choose a payment method';
   if (done) {
     const index = choices.findIndex(c => c.dataset.answer === answer) + 1;
-    const text = current === 'telegram' ? answer : prefix + index;
+    const text = ['imessage', 'telegram'].includes(current) ? answer : prefix + index;
     el('receipt').textContent = '“' + text + '” received. Continuing with ' + answer + '.';
     el('replay').focus({ preventScroll: true });
   } else {
     el('receipt').textContent = '';
   }
   choices.forEach((button, index) => {
-    button.textContent = (current === 'telegram' ? '' : (index + 1) + ' · ') + button.dataset.answer;
+    button.textContent = (['imessage', 'telegram'].includes(current) ? '' : (index + 1) + ' · ') + button.dataset.answer;
   });
 }
 function select(app) {

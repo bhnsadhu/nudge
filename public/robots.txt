@@ -19,3 +19,4 @@ User-agent: *
 Disallow: /
 Disallow: /?*
 Disallow: /api/
+Disallow: /reply

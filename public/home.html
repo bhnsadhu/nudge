@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="connect-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Get a message when a terminal needs you. Reply from iMessage, Slack, Discord or Telegram while your computer keeps working.">
   <title>Nudge – Answer your terminal from your phone</title>
@@ -132,6 +133,9 @@
         <div>
           <details open><summary>What leaves my laptop?</summary>
             <p>Reminders say which tool needs you. If you enable replies, your chat app also receives supported questions and choices. Keep the conversation private. Nudge stores your connection locally.</p>
+          </details>
+          <details><summary>Can I reply without giving access to Messages?</summary>
+            <p>Yes. Choose Reply link for iMessage. Tap the link on your phone to answer in your browser. Your browser encrypts the answer before sending it through ntfy.sh to your Mac. Anyone with the link can answer once before it expires, so keep it private.</p>
           </details>
           <details><summary>Which tools work with Nudge?</summary>
             <p>There are four built-in integrations. Two can pass back answers to supported questions and two send reminders. For other tools, use <code>nudge ask</code> or <code>nudge remind</code> in a script. <a href="https://github.com/bhnsadhu/nudge/blob/main/docs/guide.md#enable-your-tools">See tool support ↗</a></p>
