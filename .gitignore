@@ -5,3 +5,4 @@ coverage/
 .taste-skill/
 .env*
 dist/
+.vercel

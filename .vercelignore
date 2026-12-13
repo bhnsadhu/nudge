@@ -1,0 +1,11 @@
+.env*
+.taste-skill
+docs
+dist
+src
+test
+public/app.js
+public/index.html
+public/style.css
+tools/check*.mjs
+*.tgz
