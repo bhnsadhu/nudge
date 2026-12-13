@@ -15,7 +15,7 @@ const paired = { ...defaults, desktop: false, mode: 'reply', phone: {
 const prompt = customPrompt('Which color?');
 
 function fixture(t) {
-  const home = mkdtempSync(join(tmpdir(), 'psst-test-'));
+  const home = mkdtempSync(join(tmpdir(), 'nudge-test-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   save(paired, home);
   return home;

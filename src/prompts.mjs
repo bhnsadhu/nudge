@@ -30,7 +30,7 @@ function asQuestion(question) {
 }
 
 function feedback(answers) {
-  return 'The user answered via Psst. Use these answers to continue without asking again. ' +
+  return 'The user answered via Nudge. Use these answers to continue without asking again. ' +
     'This reply does not grant permissions.\n' + JSON.stringify(answers);
 }
 

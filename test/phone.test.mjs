@@ -7,7 +7,7 @@ const chatId = 437;
 const token = '123456:' + 'x'.repeat(30);
 const chat = { id: chatId, type: 'private' };
 const from = { id: chatId, is_bot: false };
-const bot = { is_bot: true, username: 'TestPsstBot' };
+const bot = { is_bot: true, username: 'TestNudgeBot' };
 
 function pairingBot(incoming) {
   return async method => {
@@ -63,7 +63,7 @@ test('transport errors never echo bot credentials or server error text', async (
   await assert.rejects(busy('getUpdates'), e => !e.message.includes(token) && /Another service/.test(e.message));
 });
 
-// Drive the real reply parser with the IDs and random callback data Psst just sent.
+// Drive the real reply parser with the IDs and random callback data Nudge just sent.
 function phone(...steps) {
   const sent = [], edited = [], acknowledged = [], offsets = [];
   let update = 100;

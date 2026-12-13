@@ -1,8 +1,8 @@
-@font-face{font-family:"Public Sans";src:url(/public.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Inter";src:url(/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
 :root{
-  --ground:#171719;--surface:#131315;--control:#3a3a3e;--raised:#222225;
-  --text:#f6f6f6;--muted:#a4a4aa;--border:#303034;--accent:#78d7be;
-  font:14px/1.45 "Public Sans",system-ui,sans-serif;color:var(--text);background:var(--ground);
+  --ground:#090a0b;--surface:#111214;--control:#3a3a3e;--raised:#222225;
+  --text:#f6f6f6;--muted:#a4a4aa;--border:#27282a;--accent:#bbbfff;
+  font:14px/1.45 "Inter",system-ui,sans-serif;color:var(--text);background:var(--ground);
   font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased
 }
 *{box-sizing:border-box}
@@ -26,7 +26,7 @@ header{border-bottom:1px solid var(--border)}
 .bar,.brand,nav,.intro,.demo-head,footer,.actions{display:flex;align-items:center}
 .bar,.intro,.demo-head{justify-content:space-between}
 .bar{height:70px}
-.brand{font-size:24px;font-weight:720;letter-spacing:-1.2px;gap:10px}
+.brand{font-size:21px;font-weight:560;letter-spacing:-.85px;gap:8px}
 nav{gap:26px;font-size:13px}
 nav a{gap:3px}
 nav a svg,dialog a svg{width:15px;height:15px}
@@ -54,16 +54,16 @@ section>.note{margin-top:10px}
 input[role=switch]{appearance:none;flex:none;position:relative;width:36px;height:21px;border-radius:22px;background:#45454b;padding:0;margin:0;transition:background .18s}
 input[role=switch]::before{content:"";background:#eee;position:absolute;left:3px;top:3px;width:15px;height:15px;border-radius:50%;transition:transform .18s}
 input[role=switch]:checked{background:var(--accent)}
-input[role=switch]:checked::before{transform:translateX(15px);background:#122722}
+input[role=switch]:checked::before{transform:translateX(15px);background:#212332}
 select{padding-inline:12px}
 .demo-head{height:25px;margin-bottom:12px}
 .tabs{display:flex;gap:18px;font-size:13px}
 .tabs button{color:var(--muted);position:relative}
 .tabs [aria-pressed=true]{color:var(--text)}
 .tabs [aria-pressed=true]::after{content:"";position:absolute;height:1px;bottom:1px;inset-inline:0;background:var(--accent)}
-.stage{background:#202023;border-radius:12px;border:1px solid var(--border);padding:27px 16px 19px;display:grid;justify-items:center;gap:17px}
+.stage{background:#101113;border-radius:12px;border:1px solid var(--border);padding:27px 16px 19px;display:grid;justify-items:center;gap:17px}
 .device{width:min(276px,100%);border:2px solid #535457;border-radius:42px;padding:7px;background:#080809}
-.screen{overflow:hidden;border-radius:34px;background:#212629}
+.screen{overflow:hidden;border-radius:34px;background:#191a1d}
 .status,.compose,.chat-bar{display:flex;align-items:center;justify-content:space-between}
 .status{padding:9px 20px 0 24px;font-size:11px;font-weight:650}
 .status div{height:18px;width:78px;background:#080809;border-radius:10px}
@@ -72,16 +72,16 @@ select{padding-inline:12px}
 .chat-bar strong{font-size:14px;font-weight:650}
 .chat-bar small{font-size:11px;color:#acb7ba;margin:0}
 .chat-bar svg{width:24px;height:24px}
-.chat{min-height:337px;padding:14px 12px;background:#101b1d}
-.day{width:max-content;font-size:11px;margin:auto auto 17px;color:#bac7c9;background:#1c292c;padding:3px 10px;border-radius:15px;font-weight:550}
-.bubble{background:#273538;border-radius:14px 14px 14px 3px;color:#f7f9f9;line-height:1.4;text-align:left;padding:11px 13px;font-size:13px;white-space:pre-line}
+.chat{min-height:337px;padding:14px 12px;background:#0c0d0f}
+.day{width:max-content;font-size:11px;margin:auto auto 17px;color:#bac7c9;background:#222327;padding:3px 10px;border-radius:15px;font-weight:550}
+.bubble{background:#242529;border-radius:14px 14px 14px 3px;color:#f7f9f9;line-height:1.4;text-align:left;padding:11px 13px;font-size:13px;white-space:pre-line}
 .bubble strong{font-size:13px;margin-bottom:7px;font-weight:650}
 .bubble small{font-size:11px;line-height:1.45;color:#c1cdcd;margin-top:9px}
-#demo button{background:#233335;border-radius:7px;color:#a7e6d5;font-size:13px;min-height:34px;margin-top:4px;width:100%}
-#demo button:hover{background:#30484a}
-#demo .outgoing{background:#225649;border-radius:13px 13px 3px 13px;margin:9px 0 8px auto;width:max-content;max-width:100%;padding:8px 12px}
+#demo button{background:#272a31;border-radius:7px;color:#c8ccff;font-size:13px;min-height:34px;margin-top:4px;width:100%}
+#demo button:hover{background:#393c47}
+#demo .outgoing{background:#394d99;border-radius:13px 13px 3px 13px;margin:9px 0 8px auto;width:max-content;max-width:100%;padding:8px 12px}
 .compose{padding:9px 13px;gap:10px;color:#b1b8ba;font-size:12px}
-.compose span{background:#151b1d;padding:7px 12px;flex:1;border-radius:20px}
+.compose span{background:#101114;padding:7px 12px;flex:1;border-radius:20px}
 .compose svg{width:16px}
 .home{width:92px;height:4px;margin:5px auto 8px;background:#e4e6e6;border-radius:10px}
 #demo-note{font-size:13px;text-align:center;min-height:19px}
@@ -97,7 +97,6 @@ dialog p{margin:7px 0;color:#bdbdc2;line-height:1.55}
 dialog a{display:inline-flex;gap:2px;color:var(--accent)}
 code{background:#303033;border-radius:4px;padding:1px 4px;font-size:.94em;color:#eee}
 form label{display:block;margin:21px 0 8px;font-weight:550}
-#token{width:100%;padding:12px;background:var(--surface);border:1px solid #57575b;border-radius:8px}
 #token::placeholder{color:var(--muted)}
 form .note{margin:10px 0 19px}
 form button{width:100%}
@@ -136,3 +135,21 @@ form button{width:100%}
   input[type=password]{font-size:16px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#apps{justify-content:space-between;gap:8px;border-bottom:1px solid #29292c}
+#apps button{min-height:46px}
+#apps button[aria-pressed=true]::after{bottom:-1px}
+#apps button[aria-pressed=true]{color:var(--accent)}
+#apps button:disabled[aria-pressed=true]{opacity:1}
+#token-form input,#code{width:100%;padding:12px;background:var(--surface);border:1px solid #57575b;border-radius:8px}
+#code{font-size:21px;letter-spacing:.28em}
+#manifest{width:auto;margin:7px 0}
+#token-form p{overflow-wrap:anywhere}
+#verify-status.error{color:#ffaaaa}
+.actions{flex-wrap:wrap}
+#demo .bubble .numbers{font-size:12px}
+@media(max-width:730px){
+  #token-form input{font-size:16px}
+  #apps button{font-size:12px}
+  #apps{gap:4px}
+}
+#manifest-json{display:block;width:100%;resize:vertical}

@@ -19,7 +19,7 @@ export function telegram(token, request = fetch) {
     const errors = {
       401: 'Telegram rejected the bot token. Check it with BotFather.',
       403: 'Open your bot in Telegram and unblock it.',
-      409: 'Another service is using this bot. Create a dedicated bot for Psst.',
+      409: 'Another service is using this bot. Create a dedicated bot for Nudge.',
       429: 'Telegram is rate limiting this bot. Try again later.',
     };
     throw new Error(errors[result?.error_code] || 'Telegram rejected the request. Check your bot and retry.');

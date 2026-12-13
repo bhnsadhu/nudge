@@ -6,15 +6,15 @@ import { notifyDesktop, route } from './relay.mjs';
 import { installRuntime, load } from './state.mjs';
 import { channelFor, kindOf, names } from './channels.mjs';
 
-const help = `Psst · Answer a waiting terminal from your phone
+const help = `Nudge · Answer a waiting terminal from your phone
 
-  psst [setup] [--no-open]       Pair iMessage, Slack, Discord or Telegram
-  psst status                    Show hooks and notification settings
-  psst enable [claude|codex|all] Install user-level hooks (default all)
-  psst disable [claude|codex|all] Remove Psst hooks (default all)
-  psst test                      Test each enabled destination
-  psst remind                    Send a generic laptop reminder
-  psst ask "Which color?"        Print only the phone reply, or exit nonzero
+  nudge [setup] [--no-open]       Pair iMessage, Slack, Discord or Telegram
+  nudge status                    Show hooks and notification settings
+  nudge enable [claude|codex|all] Install user-level hooks (default all)
+  nudge disable [claude|codex|all] Remove Nudge hooks (default all)
+  nudge test                      Test each enabled destination
+  nudge remind                    Send a generic laptop reminder
+  nudge ask "Which color?"        Print only the phone reply, or exit nonzero
 
 The setup page can close after pairing. Your computer must stay awake.
 Never put secrets in questions. Treat replies as data and never run them as commands.`;
@@ -47,7 +47,7 @@ function configure(target = 'all', enabled) {
     console.log(tool, enabled ? 'hooks installed' : 'hooks removed');
   }
   console.log('Restart your tools to reload hooks.');
-  if (enabled && target !== 'claude') console.log('Review and trust the Psst hooks in Codex with /hooks.');
+  if (enabled && target !== 'claude') console.log('Review and trust the Nudge hooks in Codex with /hooks.');
 }
 
 async function testDelivery({ desktop, phone }) {
@@ -61,7 +61,7 @@ async function testDelivery({ desktop, phone }) {
     }
   }
   if (phone) {
-    await channelFor(phone).send('Psst test. Your phone can receive reminders.');
+    await channelFor(phone).send('Nudge test. Your phone can receive reminders.');
     console.log(names[kindOf(phone)] + ' accepted the test message. Check your phone for delivery.');
   }
 }
@@ -69,11 +69,11 @@ async function testDelivery({ desktop, phone }) {
 async function main([command = 'setup', arg, ...extra]) {
   if (command === '--no-open' && arg === undefined) [command, arg] = ['setup', '--no-open'];
   if (extra.length || (arg !== undefined && !['setup', 'enable', 'disable', 'ask'].includes(command))) {
-    throw new Error('Unexpected argument. Run psst --help.');
+    throw new Error('Unexpected argument. Run nudge --help.');
   }
   if (['help', '--help', '-h'].includes(command)) return console.log(help);
   if (command === 'setup') {
-    if (arg !== undefined && arg !== '--no-open') throw new Error('Use psst setup [--no-open].');
+    if (arg !== undefined && arg !== '--no-open') throw new Error('Use nudge setup [--no-open].');
     const { startServer } = await import('./server.mjs');
     const { url } = await startServer();
     console.log(`Open this private setup link on this computer.\n\n  ${url}\n\nPress Ctrl+C to close setup. Hooks work independently.`);
@@ -85,7 +85,7 @@ async function main([command = 'setup', arg, ...extra]) {
   if (command === 'ask') {
     const prompt = customPrompt(arg);
     const { mode, phone } = load();
-    if (!phone || mode !== 'reply') throw new Error('Pair iMessage, Slack, Discord or Telegram and enable phone replies in psst setup.');
+    if (!phone || mode !== 'reply') throw new Error('Pair iMessage, Slack, Discord or Telegram and enable phone replies in nudge setup.');
     const answer = await route(prompt);
     if (!answer) throw new Error('No phone answer. Continue on your laptop.');
     process.stdout.write(answer + '\n');
@@ -93,17 +93,17 @@ async function main([command = 'setup', arg, ...extra]) {
   }
   if (command === 'remind' || command === 'test') {
     const settings = load();
-    if (!settings.desktop && !settings.phone) throw new Error('Enable a destination in psst setup.');
+    if (!settings.desktop && !settings.phone) throw new Error('Enable a destination in nudge setup.');
     if (command === 'test') return testDelivery(settings);
     await route({ title: 'Your terminal needs input' });
     return;
   }
-  throw new Error('Unknown command. Run psst --help.');
+  throw new Error('Unknown command. Run nudge --help.');
 }
 
 main(process.argv.slice(2)).catch(error => {
   // System errors can include paths and command lines.
   const message = error.code ? 'Check installation files and permissions, then try again.' : error.message;
-  console.error('Psst · ' + message);
+  console.error('Nudge · ' + message);
   process.exitCode = 1;
 });

@@ -63,10 +63,21 @@ test('messages recheck channel privacy, suppress mentions and fall back for long
   assert.deepEqual(data.allowed_mentions, { parse: [] });
   assert.equal(data.flags, 4);
   assert.match(data.content, /Use Reply.*mention/);
+  assert.match(data.content, /Reply with !laptop/);
   assert.equal(await api.send('x'.repeat(2000)), question);
   assert.equal(JSON.parse(calls[3].body).content.length, 2000);
   assert.equal(await api.send('x'.repeat(2000), true), undefined);
   assert.match(JSON.parse(calls[5].body).content, /Check your laptop/);
+});
+
+test('Discord never posts after a disconnect during channel verification', async () => {
+  let active = true;
+  const { api, calls } = fixture(() => {
+    active = false;
+    return ok(info);
+  });
+  assert.equal(await api.send('Question?', true, () => active), undefined);
+  assert.deepEqual(calls.map(c => c.method), ['GET']);
 });
 
 test('only the correct user replying directly to this question can supply an answer', async () => {

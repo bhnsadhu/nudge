@@ -41,6 +41,7 @@ export function channelFor(phone, { call, makeChannel } = {}) {
 export async function askChannel(channel, prompt, wait, active) {
   if (channel.ask) return channel.ask(prompt, wait, active);
   const deadline = Date.now() + wait * 1000;
+  const canSend = () => Date.now() < deadline && active();
   const answers = Object.create(null);
   for (const [index, q] of prompt.questions.entries()) {
     if (!active()) return;
@@ -48,8 +49,8 @@ export async function askChannel(channel, prompt, wait, active) {
     if (remaining <= 0) break;
     const part = prompt.questions.length === 1 ? '' : ` (${index + 1}/${prompt.questions.length})`;
     const choices = q.choices.length ? q.choices.map((label, i) => `${i + 1} = ${label}`).join(' · ') + '\n' : '';
-    const text = `${prompt.title}${part}\n\n${q.body}\n\n${choices}Answer within ${remaining}s, or send !laptop to use the laptop.`;
-    const id = await channel.send(text, true);
+    const text = `${prompt.title}${part}\n\n${q.body}\n\n${choices}Answer within ${remaining}s.`;
+    const id = await channel.send(text, true, canSend);
     if (!id || !active()) return;
     const reply = await channel.reply(id, deadline, active);
     if (!active()) return;
@@ -60,7 +61,7 @@ export async function askChannel(channel, prompt, wait, active) {
   }
   if (!active()) return;
   if (Object.keys(answers).length < prompt.questions.length) {
-    await channel.send(prompt.title + '. The phone reply window closed. Check your laptop to continue.').catch(() => {});
+    await channel.send(prompt.title + '. The phone reply window closed. Check your laptop to continue.', false, active).catch(() => {});
     return;
   }
   return prompt.resolve(answers);

@@ -68,15 +68,17 @@ export function slack(phone, request = fetch) {
     channel = dm.id;
   }
 
-  async function send(text, interactive = false) {
+  async function send(text, interactive = false, active = () => true) {
     if (!channel) await verify();
     const code = interactive ? 'P-' + randomBytes(3).toString('hex').toUpperCase() : undefined;
-    if (code) text += '\n\nReply in this thread or send ' + code + ' followed by your answer in this DM.';
+    if (code) text += `\n\nReply in this thread or send ${code} followed by your answer in this DM. ` +
+      `To switch to your laptop, reply !laptop in this thread or send ${code} !laptop.`;
     const tooLong = text.length > 4000;
     if (Date.now() < nextPost) await sleep(nextPost - Date.now());
+    if (!active()) return;
     nextPost = Date.now() + 1000;
     const posted = await call('chat.postMessage', {
-      channel, text: tooLong ? 'Psst · This question is too long for Slack. Check your laptop.' : text,
+      channel, text: tooLong ? 'Nudge · This question is too long for Slack. Check your laptop.' : text,
       mrkdwn: false, parse: 'none', unfurl_links: false, unfurl_media: false,
     });
     if (posted.channel !== channel || !timestamp(posted.ts)) {
@@ -107,14 +109,17 @@ export function slack(phone, request = fetch) {
         return fresh;
       } catch (error) {
         if (!open()) return [];
+        feed.retryAt = Date.now() + (error.retryAfter ?? 10_000);
         if (!error.retryAfter) throw error;
-        feed.retryAt = Date.now() + error.retryAfter;
         return [];
       }
     }
     while (open()) {
-      const messages = (await Promise.all(feeds.map(poll))).flat();
+      // A thread lookup can fail while a coded DM is still readable, or vice versa.
+      const results = await Promise.allSettled(feeds.map(poll));
       if (!open()) return;
+      if (results.every(result => result.status === 'rejected')) throw results[0].reason;
+      const messages = results.flatMap(result => result.value ?? []);
       messages.sort((a, b) => a.ts.localeCompare(b.ts));
       for (const message of messages) {
         const answer = readAnswer(message, channel, userId, id, code);

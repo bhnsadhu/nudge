@@ -11,20 +11,20 @@ export async function notifyDesktop(title) {
   if (process.platform === 'darwin') {
     await run('/usr/bin/osascript', ['-e', 'on run argv', '-e',
       'display notification (item 2 of argv) with title (item 1 of argv)', '-e', 'end run',
-      'Psst · ' + title, body], opts);
+      'Nudge · ' + title, body], opts);
   } else if (process.platform === 'win32') {
     const script = `Add-Type -AssemblyName System.Windows.Forms
       $n = New-Object System.Windows.Forms.NotifyIcon
       $n.Icon = [System.Drawing.SystemIcons]::Information
       $n.Visible = $true
-      $n.ShowBalloonTip(3000, $env:PSST_TITLE, $env:PSST_BODY, 'Info')
+      $n.ShowBalloonTip(3000, $env:NUDGE_TITLE, $env:NUDGE_BODY, 'Info')
       Start-Sleep -Seconds 2
       $n.Dispose()`;
     await run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
-      ...opts, env: { ...process.env, PSST_TITLE: title, PSST_BODY: body },
+      ...opts, env: { ...process.env, NUDGE_TITLE: title, NUDGE_BODY: body },
     });
   } else {
-    await run('notify-send', ['--app-name=Psst', '--', title, body], opts);
+    await run('notify-send', ['--app-name=Nudge', '--', title, body], opts);
   }
 }
 
@@ -36,7 +36,7 @@ export async function route(prompt, { home, notify = notifyDesktop, ...options }
   const reminder = prompt.title + '. Check your laptop to continue.';
   const release = mode === 'reply' && prompt.questions && takeInbox(home);
   if (!release) {
-    await channel.send(reminder);
+    await channel.send(reminder, false, () => isDeepStrictEqual(load(home).phone, phone));
     await local;
     return;
   }
@@ -50,7 +50,7 @@ export async function route(prompt, { home, notify = notifyDesktop, ...options }
     return active() ? result : undefined;
   } catch (error) {
     // A process can have permission to send Messages but lack access to replies.
-    if (kindOf(phone) === 'imessage' && active()) await channel.send(reminder).catch(() => {});
+    if (kindOf(phone) === 'imessage' && active()) await channel.send(reminder, false, active).catch(() => {});
     throw error;
   } finally {
     release();

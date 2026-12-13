@@ -61,7 +61,7 @@ const questions = [{ question: 'Which theme?', options: [{ label: 'Light' }, { l
 
 for (const [name, phone] of Object.entries(providers)) {
   test('installed ' + name + ' relay returns a form answer and hook feedback through stdio', t => {
-    const home = mkdtempSync(join(tmpdir(), 'psst-runtime-'));
+    const home = mkdtempSync(join(tmpdir(), 'nudge-runtime-'));
     t.after(() => rmSync(home, { recursive: true, force: true }));
     installRuntime(home);
     save({ ...defaults, phone, mode: 'reply', desktop: false }, home);
@@ -83,7 +83,7 @@ for (const [name, phone] of Object.entries(providers)) {
       configureTool(tool, true, home);
       const config = join(home, '.' + tool, form ? 'settings.json' : 'hooks.json');
       const command = JSON.parse(readFileSync(config, 'utf8')).hooks[event][0].hooks[0].command;
-      const script = join(home, '.local', 'share', 'psst', 'src', 'hook.mjs');
+      const script = join(home, '.local', 'share', 'nudge', 'src', 'hook.mjs');
       assert.ok(command.includes(script) && command.endsWith(' ' + tool));
 
       const result = spawnSync(process.execPath, ['--import', pathToFileURL(preload).href, script, tool], {

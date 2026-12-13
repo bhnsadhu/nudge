@@ -12,7 +12,7 @@ const dbTest = { skip: !existsSync(sqlite) };
 const active = () => true;
 
 function setup(t) {
-  const dir = mkdtempSync(join(tmpdir(), "psst user's test "));
+  const dir = mkdtempSync(join(tmpdir(), "nudge user's test "));
   t.after(() => rmSync(dir, { force: true, recursive: true }));
   const database = join(dir, 'synthetic.db');
   const sent = [];
@@ -62,7 +62,7 @@ test('accept only one well-formed iMessage destination and require macOS', async
 
 test('verification and reminders never open the reply database and keep prompt data out of script source', async t => {
   const { messages, sent, database } = setup(t);
-  const body = '[Psst] Quote “test” \n" & do shell script "example"';
+  const body = '[Nudge] Quote “test” \n" & do shell script "example"';
   await messages.verify();
   assert.equal(sent.length, 0);
   const id = await messages.send(body);
@@ -105,7 +105,8 @@ test('only a fresh direct iMessage from the expected sender with the exact prefi
   insert('old message');
   const id = await messages.send('Choose?', true);
   const prefix = code() + ' ';
-  assert.ok(sent[0].data[1].startsWith('[Psst] Choose?'));
+  assert.ok(sent[0].data[1].startsWith('[Nudge] Choose?'));
+  assert.ok(sent[0].data[1].includes(prefix + '!laptop'));
   assert.equal(await read('wrong id'), undefined);
   insert(sent[0].data[1], { me: 1, handle: 0 });
   insert(prefix + 'wrong chat', { chat: 2 });
@@ -120,6 +121,15 @@ test('only a fresh direct iMessage from the expected sender with the exact prefi
   assert.equal(await read(id), 'Blue 🦋');
   assert.equal(await read(id), undefined);
   assert.deepEqual(readFileSync(database), before);
+});
+
+test('iMessage rechecks the connection after preparing the reply cursor', dbTest, async t => {
+  const { messages, sent } = fixture(t);
+  let active = true;
+  const result = messages.send('Question?', true, () => active);
+  active = false;
+  assert.equal(await result, undefined);
+  assert.deepEqual(sent, []);
 });
 
 test('self-chat accepts synchronized outgoing text and skips older rows even with the matching code', dbTest, async t => {

@@ -8,6 +8,24 @@ test('reject invalid contacts and unsupported providers', () => {
     { kind: 'imessage', address: 'wrong' }, { kind: 'telegram' }]) assert.equal(validPhone(phone), false);
 });
 
+test('adapters can recheck the connection and deadline before disclosing a question', async t => {
+  let now = Date.now();
+  t.mock.method(Date, 'now', () => now);
+  for (const disconnect of [true, false]) {
+    let connected = true;
+    const result = await askChannel({
+      async send(text, interactive, canSend) {
+        assert.equal(interactive, true);
+        assert.equal(canSend(), true);
+        if (disconnect) connected = false;
+        else now += 61_000;
+        assert.equal(canSend(), false);
+      },
+    }, customPrompt('Which option?'), 60, () => connected);
+    assert.equal(result, undefined);
+  }
+});
+
 test('multi-part replies are all-or-nothing, including a laptop handoff or interruption', async () => {
   const questions = [
     { question: 'Format?', options: ['JSON', 'CSV'] }, { question: 'Filename?' },

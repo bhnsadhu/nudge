@@ -47,7 +47,7 @@ async function query(database, sql) {
     ], sql + ';\n', 3000);
     return rows.trim() ? JSON.parse(rows) : [];
   } catch {
-    throw new Error('Cannot read iMessage replies. Check Messages and Full Disk Access for the app running Psst, or use reminders only.');
+    throw new Error('Cannot read iMessage replies. Check Messages and Full Disk Access for the app running Nudge, or use reminders only.');
   }
 }
 
@@ -102,9 +102,9 @@ export function imessage(phone, {
     if (!validateIMessage(phone)) throw new Error('Enter your iMessage email address or international phone number starting with +.');
   }
 
-  async function send(text, interactive = false) {
+  async function send(text, interactive = false, active = () => true) {
     await verify();
-    let body = text.startsWith('[Psst] ') ? text : '[Psst] ' + text;
+    let body = text.startsWith('[Nudge] ') ? text : '[Nudge] ' + text;
     const id = randomUUID();
     let request;
     // Only an explicit request for a phone answer may access the reply database.
@@ -112,13 +112,14 @@ export function imessage(phone, {
       const [{ cursor }] = await query(database, 'SELECT COALESCE(MAX(ROWID),0) AS cursor FROM message');
       if (!Number.isSafeInteger(cursor) || cursor < 0) throw new Error('Cannot start an iMessage reply window.');
       const code = String(randomInt(100000, 1000000));
-      body += `\n\nReply with ${code}, a space, then your answer.`;
+      body += `\n\nReply with ${code}, a space, then your answer. Send ${code} !laptop to switch to your laptop.`;
       request = { id, code, cursor };
     }
+    if (!active()) return;
     try {
       await deliver(sendScript, JSON.stringify([phone.address, body]));
     } catch {
-      throw new Error('Cannot send iMessage. Check your iMessage address, sign in to Messages and allow Automation for the app running Psst.');
+      throw new Error('Cannot send iMessage. Check your iMessage address, sign in to Messages and allow Automation for the app running Nudge.');
     }
     if (request) pending = request;
     return id;

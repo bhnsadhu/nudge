@@ -32,7 +32,7 @@ const preload = `
 `;
 
 function fixture(t, response = 'ok') {
-  const home = mkdtempSync(join(tmpdir(), 'psst-cli-'));
+  const home = mkdtempSync(join(tmpdir(), 'nudge-cli-'));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   const env = { ...process.env, HOME: home, USERPROFILE: home, TEST_RESPONSE: response };
   delete env.CLAUDE_CONFIG_DIR;
@@ -51,7 +51,7 @@ function fixture(t, response = 'ok') {
 
 test('help and invalid arguments cannot reveal token values or start configuration', t => {
   const { home, run } = fixture(t);
-  assert.match(run('--help').stdout, /psst ask/);
+  assert.match(run('--help').stdout, /nudge ask/);
   for (const args of [['setup', phone.token], ['enable', phone.token], ['ask', phone.token], [phone.token]]) {
     const result = run(...args);
     assert.equal(result.status, 1);
@@ -65,7 +65,7 @@ test('enable and disable target individual tools or both while status hides pair
   save(paired, home);
   assert.equal(run('enable', 'claude').status, 0);
   assert.equal(existsSync(join(home, '.codex')), false);
-  assert.ok(existsSync(join(home, '.local/share/psst/src/hook.mjs')));
+  assert.ok(existsSync(join(home, '.local/share/nudge/src/hook.mjs')));
   assert.match(run('enable', 'all').stdout, /\/hooks/);
   const status = run('status').stdout;
   assert.match(status, /claude hooks installed/);

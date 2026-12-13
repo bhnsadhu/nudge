@@ -9,7 +9,7 @@ import { dirname, join } from 'node:path';
 import { configureTool, inspectTools } from '../src/install.mjs';
 
 function fixture(t) {
-  const home = mkdtempSync(join(tmpdir(), "psst O'Neil $HOME "));
+  const home = mkdtempSync(join(tmpdir(), "nudge O'Neil $HOME "));
   t.after(() => rmSync(home, { recursive: true, force: true }));
   return home;
 }
@@ -66,7 +66,7 @@ for (const tool of ['claude', 'codex']) {
     }
     if (process.platform !== 'win32') {
       assert.equal(statSync(file).mode & 0o777, 0o600);
-      const script = join(home, '.local', 'share', 'psst', 'src', 'hook.mjs');
+      const script = join(home, '.local', 'share', 'nudge', 'src', 'hook.mjs');
       mkdirSync(dirname(script), { recursive: true });
       writeFileSync(script, 'process.stdout.write(JSON.stringify(process.argv.slice(2)))');
       const args = execSync(handler.command, { cwd: home, encoding: 'utf8' });
@@ -89,7 +89,7 @@ test('repair replaces obsolete commands without dropping a user hook in the same
   const saved = read(file);
   const entry = saved.hooks.Stop[0].hooks[0];
   entry.command = 'old-node' + entry.command.slice(entry.command.indexOf(' '));
-  const other = { ...entry, command: 'custom psst hook.mjs codex' };
+  const other = { ...entry, command: 'custom nudge hook.mjs codex' };
   saved.hooks.Stop[0].hooks.push(other);
   delete saved.hooks.PreToolUse;
   writeFileSync(file, JSON.stringify(saved));
@@ -144,4 +144,27 @@ test('default home honors custom config directories', t => {
   });
   assert.ok(read(join(claude, 'settings.json')).hooks.Elicitation);
   assert.ok(read(join(codex, 'hooks.json')).hooks.PreToolUse);
+});
+
+test('upgrade replaces only matching legacy commands, even if the executable moved', t => {
+  const home = fixture(t);
+  const path = join(home, '.codex', 'hooks.json');
+  configureTool('codex', true, home);
+  const old = read(path);
+  for (const [group] of Object.values(old.hooks)) {
+    const [entry] = group.hooks;
+    entry.statusMessage = 'Checking for input with Psst';
+    entry.command = entry.command.replace(join('share', 'nudge', 'src'), join('share', 'psst', 'src'))
+      .replace(process.execPath, 'previous-node');
+  }
+  const unrelated = { ...old.hooks.Stop[0].hooks[0], command: 'run-my-own-script' };
+  old.hooks.Stop[0].hooks.push(unrelated);
+  writeFileSync(path, JSON.stringify(old));
+  configureTool('codex', true, home);
+  const { hooks } = read(path);
+  assert.deepEqual(hooks.Stop[0].hooks, [unrelated]);
+  assert.equal(hooks.Stop.length, 2);
+  assert.equal(hooks.PermissionRequest.length, 1);
+  assert.equal(hooks.PreToolUse.length, 1);
+  assert.equal(inspectTools(home).codex.installed, true);
 });

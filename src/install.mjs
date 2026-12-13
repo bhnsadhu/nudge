@@ -44,14 +44,14 @@ function quote(path, tool) {
 }
 
 function definitions(tool, home) {
-  const script = join(home, '.local', 'share', 'psst', 'src', 'hook.mjs');
+  const script = join(home, '.local', 'share', 'nudge', 'src', 'hook.mjs');
   const powershell = process.platform === 'win32' && tool === 'claude';
   const suffix = ` ${quote(script, tool)} ${tool}`;
   const handler = {
     type: 'command',
     ...(powershell && { shell: 'powershell' }),
     command: (powershell ? '& ' : '') + quote(process.execPath, tool) + suffix,
-    statusMessage: 'Checking for input with Psst',
+    statusMessage: 'Checking for input with Nudge',
     timeout: 330,
   };
   const groups = Object.entries(tools[tool].events).map(([event, { matcher, async }]) => [
@@ -62,8 +62,11 @@ function definitions(tool, home) {
   ]);
   // A Node upgrade can change the executable prefix. Match the marker AND
   // the exact script path so reinstalling replaces only our command.
-  const owned = entry => entry.type === 'command' && entry.statusMessage === handler.statusMessage
-    && typeof entry.command === 'string' && entry.command.endsWith(suffix);
+  const previous = join(home, '.local', 'share', 'psst', 'src', 'hook.mjs');
+  const owned = entry => entry.type === 'command' && typeof entry.command === 'string' && (
+    (entry.statusMessage === handler.statusMessage && entry.command.endsWith(suffix)) ||
+    (entry.statusMessage === 'Checking for input with Psst' && entry.command.endsWith(` ${quote(previous, tool)} ${tool}`))
+  );
   return { groups, owned };
 }
 

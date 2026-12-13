@@ -1,12 +1,15 @@
 import { createServer } from 'node:http';
+import { randomInt } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { renderSVG } from 'uqr';
 import { configureTool, inspectTools } from './install.mjs';
-import { notifyDesktop, route } from './relay.mjs';
-import { load, save, installRuntime } from './state.mjs';
-import { telegram, challenge, beginPairing, send } from './telegram.mjs';
+import { notifyDesktop } from './relay.mjs';
+import { load, save, installRuntime, takeInbox } from './state.mjs';
+import { channelFor, askChannel, kindOf, names } from './channels.mjs';
+import { telegram, challenge, beginPairing } from './telegram.mjs';
 
 function staticFiles() {
   const files = new Map();
@@ -15,30 +18,100 @@ function staticFiles() {
     'mark.svg': 'image/svg+xml', 'robots.txt': 'text/plain',
   })) {
     const body = readFileSync(new URL('../public/' + name, import.meta.url));
-    files.set(name === 'index.html' ? '/' : '/' + name, [type + '; charset=utf-8', body]);
+    files.set(name === 'index.html' ? '/setup' : '/' + name, [type + '; charset=utf-8', body]);
   }
-  const font = import.meta.resolve('@fontsource-variable/public-sans/files/public-sans-latin-wght-normal.woff2');
-  files.set('/public.woff2', ['font/woff2', readFileSync(new URL(font))]);
+  files.set('/', files.get('/setup'));
+  const font = import.meta.resolve('@fontsource-variable/inter/files/inter-latin-standard-normal.woff2');
+  files.set('/inter.woff2', ['font/woff2', readFileSync(new URL(font))]);
   return files;
 }
 
 const sample = {
-  title: 'Psst test',
-  questions: [{ text: 'color', body: 'Which theme should I use?', choices: ['Dark', 'Light'] }],
+  title: 'Nudge reply test',
+  questions: [{
+    text: 'color', body: 'Choose Dark or Light to confirm phone replies.', choices: ['Dark', 'Light'],
+  }],
   resolve: answers => answers.color,
 };
 
-function setupAPI({ home = homedir(), connect = telegram, notify = notifyDesktop }) {
+function destination(body) {
+  const clean = value => typeof value === 'string' ? value.trim() : '';
+  const kind = body.kind;
+  if (kind === 'imessage') return { kind, address: clean(body.address) };
+  if (kind === 'slack' || kind === 'discord') {
+    const phone = { kind, token: clean(body.token), userId: clean(body.userId) };
+    if (kind === 'discord') phone.channelId = clean(body.channelId);
+    return phone;
+  }
+  throw new Error('Choose a supported app.');
+}
+
+function setupAPI({ home = homedir(), connect = telegram, notify = notifyDesktop, makeChannel }) {
   let pairing;
   let generation = 0;
   let checking;
-  let testing = false;
+  let testing;
   const status = () => {
     const { phone, desktop, mode, wait } = load(home);
-    return { desktop, mode, wait, username: phone?.username ?? null, tools: inspectTools(home) };
+    return { desktop, mode, wait, kind: kindOf(phone), mac: process.platform === 'darwin',
+      username: phone?.username ?? null, tools: inspectTools(home) };
+  };
+  const transport = phone => channelFor(phone, {
+    call: kindOf(phone) === 'telegram' ? connect(phone.token) : undefined, makeChannel,
+  });
+
+  const finishPairing = phone => {
+    if (load(home).phone) throw new Error('Disconnect the current phone first.');
+    if (Object.values(inspectTools(home)).some(tool => tool.installed)) installRuntime(home);
+    save({ ...load(home), phone, mode: 'remind' }, home);
+    pairing = null;
   };
 
-  return async (path, body) => {
+  async function test(current, enable, body, connected) {
+    if (testing) throw new Error('A test is already running.');
+    const { phone, mode, desktop, wait } = current;
+    const kind = kindOf(phone);
+    if (enable && (!phone || body.confirm !== kind || mode !== 'remind')) {
+      throw new Error('Pair your app and confirm the reply test first.');
+    }
+    const test = { cancelled: false };
+    testing = test;
+    let release;
+    try {
+      if (!phone) {
+        if (!desktop) throw new Error('Turn on desktop alerts or pair a phone first.');
+        await notify('Test notification');
+        return { message: 'Desktop alert requested. Check your notification settings if it did not appear.' };
+      }
+      const channel = transport(phone);
+      const active = () => {
+        const latest = load(home);
+        return !test.cancelled && connected() && latest.mode === mode && isDeepStrictEqual(latest.phone, phone);
+      };
+      if (!enable && mode === 'remind') {
+        await channel.send('Nudge test. Your reminders are connected.', false, active);
+        if (!active()) throw new Error('Test cancelled.');
+        return { message: names[kind] + ' accepted the test reminder. Check your phone for delivery.' };
+      }
+      release = takeInbox(home);
+      if (!release) throw new Error('A question is already waiting. Answer it first.');
+      const answer = await askChannel(channel, sample, enable ? 60 : wait, active);
+      if (!active()) throw new Error('Test cancelled.');
+      if (!/^(dark|light|1|2)$/i.test(answer ?? '')) {
+        throw new Error('No matching test reply. Try again and choose Dark or Light.');
+      }
+      if (enable) {
+        save({ ...load(home), mode: 'reply' }, home);
+        return status();
+      }
+      return { message: 'Phone reply received. Two-way messaging works in ' + names[kind] + '.' };
+    } finally {
+      testing = null;
+      release?.();
+    }
+  }
+
+  return async (path, body, connected) => {
     const current = load(home);
     switch (path) {
       case '/api/status':
@@ -49,16 +122,29 @@ function setupAPI({ home = homedir(), connect = telegram, notify = notifyDesktop
         configureTool(body.tool, body.enabled, home);
         break;
       case '/api/settings':
+        if (body.mode === 'reply' && current.mode !== 'reply') throw new Error('Test a phone reply first.');
         save({ ...current, desktop: body.desktop, mode: body.mode, wait: body.wait }, home);
         break;
       case '/api/pair': {
         if (current.phone) throw new Error('Disconnect the current phone first.');
-        if (typeof body.token !== 'string') throw new Error('Paste a bot token to continue.');
         const attempt = ++generation;
         pairing = null;
+        const cancelled = () => attempt !== generation || !connected() || load(home).phone;
+        if (body.kind && body.kind !== 'telegram') {
+          const phone = destination(body);
+          const channel = transport(phone);
+          await channel.verify();
+          if (cancelled()) throw new Error('Pairing cancelled.');
+          const code = String(randomInt(100000, 1000000));
+          await channel.send('Your Nudge pairing code is ' + code + '. Enter it on your laptop within five minutes. Keep this code private.', false, () => !cancelled());
+          if (cancelled()) throw new Error('Pairing cancelled.');
+          pairing = { phone, code, attempts: 5, expires: Date.now() + 300_000 };
+          return { needsCode: true };
+        }
+        if (typeof body.token !== 'string') throw new Error('Paste a bot token to continue.');
         const token = body.token.trim();
         const pending = await beginPairing(token, connect(token));
-        if (attempt !== generation || load(home).phone) throw new Error('Pairing cancelled.');
+        if (cancelled()) throw new Error('Pairing cancelled.');
         pairing = pending;
         const qr = renderSVG(pending.url, { border: 4, ecc: 'M' });
         return { url: pending.url, qr: 'data:image/svg+xml;base64,' + Buffer.from(qr).toString('base64') };
@@ -66,14 +152,20 @@ function setupAPI({ home = homedir(), connect = telegram, notify = notifyDesktop
       case '/api/check': {
         const pending = pairing;
         if (!pending || checking === pending) throw new Error('Restart pairing to get a fresh code.');
-        checking = pending;
-        try {
-          const phone = await pending.check();
-          if (phone && pending === pairing && !load(home).phone) {
-            save({ ...load(home), phone }, home);
+        if (pending.phone) {
+          if (Date.now() >= pending.expires || --pending.attempts < 0) {
             pairing = null;
+            throw new Error('Code expired. Restart pairing to get a new one.');
           }
-        } finally { if (checking === pending) checking = null; }
+          if (body.code !== pending.code) throw new Error('Check the six-digit code and try again.');
+          finishPairing(pending.phone);
+        } else {
+          checking = pending;
+          try {
+            const phone = await pending.check();
+            if (phone && pending === pairing && connected()) finishPairing(phone);
+          } finally { if (checking === pending) checking = null; }
+        }
         break;
       }
       case '/api/cancel':
@@ -83,27 +175,15 @@ function setupAPI({ home = homedir(), connect = telegram, notify = notifyDesktop
       case '/api/disconnect':
         generation++;
         pairing = null;
+        if (testing) testing.cancelled = true;
         save({ ...current, phone: null, mode: 'remind' }, home);
         break;
-      case '/api/test': {
-        if (testing) throw new Error('A test is already running.');
-        testing = true;
-        try {
-          const { phone, mode, desktop } = current;
-          if (!phone) {
-            if (!desktop) throw new Error('Turn on desktop alerts or connect Telegram first.');
-            await notify('Test notification');
-            return { message: 'Desktop alert requested. Check your notification settings if it did not appear.' };
-          }
-          const call = connect(phone.token);
-          if (mode === 'remind') {
-            await send(call, phone.chatId, 'Psst test. Your reminders are connected.');
-            return { message: 'Telegram accepted the test reminder.' };
-          }
-          const answer = await route(sample, { home, call, notify });
-          return { message: answer ? 'Phone reply received.' : 'No reply received. Check your laptop.' };
-        } finally { testing = false; }
-      }
+      case '/api/cancel-test':
+        if (testing) testing.cancelled = true;
+        break;
+      case '/api/enable-replies':
+      case '/api/test':
+        return test(current, path === '/api/enable-replies', body, connected);
       default:
         throw new Error('Unknown request.');
     }
@@ -140,7 +220,7 @@ export async function startServer(options = {}) {
     if (req.method !== 'POST' || !req.url.startsWith('/api/') || req.url.includes('?')) {
       return reply(404, { error: 'Not found.' });
     }
-    if (req.headers.origin !== origin || req.headers['x-psst'] !== key ||
+    if (req.headers.origin !== origin || req.headers['x-nudge'] !== key ||
         req.headers['content-type'] !== 'application/json') {
       return reply(403, { error: 'Open the setup link printed in your terminal.' });
     }
@@ -158,7 +238,7 @@ export async function startServer(options = {}) {
       return reply(400, { error: 'Invalid request.' });
     }
     try {
-      reply(200, await api(req.url, body));
+      reply(200, await api(req.url, body, () => !res.destroyed));
     } catch (error) {
       reply(400, { error: error.code ? 'Check your local files and notification permissions.' : error.message });
     }

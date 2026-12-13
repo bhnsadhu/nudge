@@ -25,7 +25,7 @@ export function discord(phone, request = fetch) {
         method: body ? 'POST' : 'GET', body: JSON.stringify(body),
         headers: {
           Authorization: 'Bot ' + token, 'Content-Type': 'application/json',
-          'User-Agent': 'DiscordBot (https://github.com/bhnsadhu/auto, 0.1)',
+          'User-Agent': 'DiscordBot (https://github.com/bhnsadhu/nudge, 0.2)',
         },
         redirect: 'error', signal: AbortSignal.timeout(timeout),
       });
@@ -67,12 +67,14 @@ export function discord(phone, request = fetch) {
     }
   }
 
-  async function send(text, interactive = false) {
-    const content = text + (interactive ? '\n\nUse Reply on this message and keep the bot mention on.' : '');
+  async function send(text, interactive = false, active = () => true) {
+    const instructions = 'Use Reply on this message and keep the bot mention on. Reply with !laptop to switch to your laptop.';
+    const content = interactive ? text + '\n\n' + instructions : text;
     const tooLong = content.length > 2000;
     await checkChannel();
+    if (!active()) return;
     const message = await call(channel + '/messages', {
-      content: tooLong ? 'Psst · This question is too long for Discord. Check your laptop.' : content,
+      content: tooLong ? 'Nudge · This question is too long for Discord. Check your laptop.' : content,
       allowed_mentions: { parse: [] }, flags: 4,
     });
     if (message?.channel_id !== channelId || !snowflake(message.id) || !snowflake(message.author?.id)) {

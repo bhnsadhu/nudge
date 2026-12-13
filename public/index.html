@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <meta name="color-scheme" content="dark">
-  <title>Psst · Phone relay</title>
+  <title>Nudge · Phone setup</title>
   <link rel="icon" href="/mark.svg">
   <link rel="stylesheet" href="/style.css">
   <script type="module" src="/app.js"></script>
@@ -22,17 +22,17 @@
   </svg>
   <header>
     <div class="wrap bar">
-      <div class="brand"><img src="/mark.svg" width="34" height="34" alt="">Psst</div>
+      <div class="brand"><img src="/mark.svg" width="23" height="23" alt="">Nudge</div>
       <nav><button id="guide"><svg><use href="#book"/></svg>Setup guide</button>
-        <a href="https://github.com/bhnsadhu/auto" target="_blank" rel="noreferrer">GitHub <svg><use href="#arrow"/></svg></a>
+        <a href="https://github.com/bhnsadhu/nudge" target="_blank" rel="noreferrer">GitHub <svg><use href="#arrow"/></svg></a>
       </nav>
     </div>
   </header>
   <main class="wrap">
     <div class="intro">
       <div>
-        <h1>Phone relay</h1>
-        <p>Get a message when a tool pauses. Answer right in Telegram.</p>
+        <h1>Phone setup</h1>
+        <p>Get a message when a tool pauses. Reply in the app you use.</p>
       </div>
       <button class="outline" id="test" disabled><svg><use href="#plane"/></svg><span>Send test</span></button>
     </div>
@@ -42,10 +42,16 @@
         <section>
           <h2>Destinations</h2>
           <div class="group">
+            <div id="apps" class="tabs" role="group" aria-label="Messaging app">
+              <button data-kind="imessage" aria-pressed="true">iMessage</button>
+              <button data-kind="slack" aria-pressed="false">Slack</button>
+              <button data-kind="discord" aria-pressed="false">Discord</button>
+              <button data-kind="telegram" aria-pressed="false">Telegram</button>
+            </div>
             <div class="row">
-              <svg class="icon"><use href="#plane"/></svg>
-              <div><h3>Telegram</h3><p id="paired">Pair a free bot to get mobile alerts.</p></div>
-              <button id="connect" class="primary" disabled>Pair phone</button>
+              <svg class="icon" id="destination-icon"><use href="#plane"/></svg>
+              <div><h3 id="destination">Messages on iPhone</h3><small id="paired">Use the Messages app on this Mac.</small></div>
+              <button id="connect" class="primary" disabled>Connect</button>
             </div>
             <label class="row">
               <svg class="icon"><use href="#monitor"/></svg>
@@ -74,8 +80,8 @@
           <h2>Phone behavior</h2>
           <div class="group">
             <label class="row">
-              <span><strong>Answer on phone</strong><small id="behavior">Turn on to share question text and choices with Telegram.</small></span>
-              <input disabled type="checkbox" role="switch" aria-label="Answer on phone" id="reply">
+              <span><strong>Enable replies</strong><small id="behavior">Connect an app to test replies.</small></span>
+              <input disabled type="checkbox" role="switch" aria-label="Enable replies" id="reply">
             </label>
             <label class="row" id="time-row" hidden>
               <span><strong>Time to reply</strong><small>After that, answer on your laptop.</small></span>
@@ -101,7 +107,7 @@
               <div class="status"><span>9:41</span><div></div><svg viewBox="0 0 46 12"><path d="M1 10V9m4 1V7m4 3V4m4 6V2m5 2q5-5 10 0m-8 3q3-3 6 0m-3 3h.1"/><rect x="33" y="2.5" width="11" height="7" rx="2"/><path d="M36 6h5" stroke-width="3"/></svg></div>
               <div class="chat-bar">
                 <svg viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></svg>
-                <div><strong>Psst</strong><small>bot</small></div>
+                <div><strong>Nudge</strong><small id="preview-app">iMessage</small></div>
                 <img src="/mark.svg" alt="" width="28" height="28">
               </div>
               <div class="chat">
@@ -123,13 +129,48 @@
   </main>
   <dialog id="pair">
     <button class="close" aria-label="Close pairing"><svg><use href="#close"/></svg></button>
-    <h2>Pair your phone</h2>
-    <form id="token-form">
-      <p>Open <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">@BotFather <svg><use href="#arrow"/></svg></a> in Telegram, send <code>/newbot</code> and pick a name and username. Use a new bot just for this computer.</p>
-      <label for="token">Bot token</label>
-      <input id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the token from BotFather" required>
-      <p class="note">Psst saves the token on this computer after pairing. Keep it private.</p>
-      <button class="primary" type="submit" id="next">Get pairing code</button>
+    <h2 id="pair-title">Connect iMessage</h2>
+    <form id="token-form" autocomplete="off">
+      <div data-for="imessage">
+        <p>Use your own address from <b>Settings → Apps → Messages → Send &amp; Receive</b> on your iPhone. Sign in to Messages on this Mac first.</p>
+        <label for="address">iMessage email or phone number</label>
+        <input id="address" autocomplete="off" placeholder="you@example.com or +14155550123" autocapitalize="off" spellcheck="false">
+        <p class="note">Use an iMessage email to avoid carrier text fallback. If macOS asks, allow Messages automation. Self-messages can arrive silently, so check the conversation too.</p>
+      </div>
+      <div data-for="slack" hidden>
+        <p><a href="https://api.slack.com/apps" target="_blank" rel="noreferrer">Create a Slack app <svg><use href="#arrow"/></svg></a> in your workspace. Choose <b>From a manifest</b>, paste the JSON below and install the app.</p>
+        <button type="button" class="outline" id="manifest">Copy Slack manifest</button>
+        <textarea hidden id="manifest-json" readonly aria-label="Slack manifest" rows="6"></textarea>
+        <p class="note">Nudge uses im:write, im:history and chat:write to open your bot DM, read replies and send messages. Use an internal app dedicated to Nudge. Set Notify Me on Mobile to Immediately in Slack.</p>
+        <p>Find the bot token under OAuth &amp; Permissions. In your Slack profile, choose More → Copy member ID.</p>
+      </div>
+      <div data-for="discord" hidden>
+        <p><a href="https://discord.com/developers/applications" target="_blank" rel="noreferrer">Create a Discord bot <svg><use href="#arrow"/></svg></a> and install it on your server. Use a private text channel with View Channel denied to @everyone.</p>
+        <p>Give yourself and the bot <b>View Channel</b>, <b>Send Messages</b> and <b>Read Message History</b>. Others with access, including server admins, can read prompts.</p>
+        <p>Enable Developer Mode under Advanced. Right-click the channel and your profile to copy the IDs. Turn on mobile push and All Messages for the channel.</p>
+      </div>
+      <p data-for="telegram" hidden>Open <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">@BotFather <svg><use href="#arrow"/></svg></a> in Telegram, send <code>/newbot</code> and choose a name and username. Use one bot per computer.</p>
+      <div data-for="slack discord telegram" hidden>
+        <label for="token">Bot token</label>
+        <input id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your bot token">
+      </div>
+      <div data-for="slack discord" hidden>
+        <label for="user-id" id="user-label">Your member ID</label>
+        <input id="user-id" autocomplete="off" autocapitalize="off" spellcheck="false">
+      </div>
+      <div data-for="discord" hidden>
+        <label for="channel-id">Private channel ID</label>
+        <input id="channel-id" autocomplete="off" inputmode="numeric">
+      </div>
+      <p class="note">Nudge saves the connection on this computer after pairing. Keep your details private.</p>
+      <button class="primary" type="submit" id="next">Send pairing code</button>
+    </form>
+    <form id="code-form" hidden>
+      <p id="code-tip"></p>
+      <label for="code">Six-digit pairing code</label>
+      <input id="code" inputmode="numeric" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code" required>
+      <p class="note">The code expires in five minutes. If the message never arrived, close this window and check the destination.</p>
+      <button id="confirm-code" class="primary" type="submit">Confirm delivery</button>
     </form>
     <div id="scan" hidden>
       <p>Scan this code with your phone, open Telegram and tap <b>Start</b>. Keep the code private. It expires in five minutes.</p>
@@ -139,22 +180,29 @@
     </div>
     <p role="alert" id="pair-error" hidden></p>
   </dialog>
+  <dialog id="verify">
+    <h2 id="verify-title">Test replies</h2>
+    <p id="privacy"></p>
+    <p id="reply-tip"></p>
+    <p id="verify-status" role="status">Nudge will send a sample question. Reply within one minute to turn on phone answers.</p>
+    <div class="actions"><button class="outline close">Cancel</button><button id="verify-start" class="primary">Send test question</button></div>
+  </dialog>
   <dialog id="help">
     <button class="close" aria-label="Close guide"><svg><use href="#close"/></svg></button>
     <h2>Setup guide</h2>
     <h3>Connect your phone</h3>
-    <p>Choose Pair phone and follow the steps in Telegram. By default, reminders include only the tool and what it needs. Turn on Answer on phone to share questions and choices with Telegram. Bot chats lack end-to-end encryption.</p>
+    <p>Choose one messaging app, then Connect. Verify delivery before leaving the laptop. Once paired, you can turn on Enable replies with a test question. To switch apps, disconnect the current one first.</p>
     <h3>Turn on your tools</h3>
     <p>Enable each tool and restart it. In Codex, review the new commands in <code>/hooks</code> or Settings → Hooks. Confirm only the ones you trust. Hosted sessions may skip local hooks.</p>
     <h3>Answer from anywhere</h3>
-    <p>Keep the laptop awake and online. Tap a choice or use Reply on the exact message. A second simultaneous request gets a reminder. You can always choose Answer on laptop.</p>
+    <p>Keep the laptop awake and online. Follow the reply instructions in the message. A second simultaneous request gets a reminder. Permissions stay on your laptop. <a href="https://github.com/bhnsadhu/nudge/blob/main/docs/guide.md" target="_blank" rel="noreferrer">Read the app guides ↗</a></p>
     <p>Claude Code can fill a question directly. Codex receives your answer as feedback and may show “Blocked by hook.” The model decides how to continue.</p>
     <h3>Other tools</h3>
-    <p>Run <code>psst remind</code> for an alert or <code>psst ask "Which theme?"</code> for a text reply in a script. Never run the reply as a command.</p>
+    <p>Run <code>nudge remind</code> for an alert or <code>nudge ask "Which theme?"</code> for a text reply in a script. Never run the reply as a command.</p>
   </dialog>
   <dialog id="disconnect">
-    <h2>Disconnect Telegram?</h2>
-    <p>This removes the bot token from this computer and stops phone replies. Existing messages stay in Telegram.</p>
+    <h2>Disconnect this app?</h2>
+    <p>This removes the saved connection from this computer and stops phone replies. Existing messages stay in the app.</p>
     <div class="actions"><button class="outline close">Cancel</button><button class="primary" id="remove">Disconnect</button></div>
   </dialog>
 </body>

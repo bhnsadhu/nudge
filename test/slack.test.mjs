@@ -80,6 +80,18 @@ test('Slack fails closed on missing scopes, wrong destinations or unconfirmed de
   await assert.rejects(app.send('test'), /confirm/);
 });
 
+test('Slack never posts after a disconnect during DM verification', async () => {
+  let active = true;
+  const { app, calls } = fixture({
+    'conversations.open': () => {
+      active = false;
+      return ok({ channel: dm });
+    },
+  });
+  assert.equal(await app.send('Question?', true, () => active), undefined);
+  assert.deepEqual(calls.map(call => call.method), ['conversations.open']);
+});
+
 test('Slack ignores unrelated DMs and accepts the first matching answer once', async () => {
   const { app, calls } = fixture({
     'conversations.history': (_, code) => {
@@ -99,6 +111,7 @@ test('Slack ignores unrelated DMs and accepts the first matching answer once', a
   });
   const id = await app.send('Pick a number', true);
   assert.match(calls[1].data.text, /Reply in this thread.*P-[A-F0-9]{6}/);
+  assert.match(calls[1].data.text, /send (P-[A-F0-9]{6}) .*send \1 !laptop/);
   assert.equal(await app.reply('wrong id', deadline()), undefined);
   assert.equal(await app.reply(id, deadline()), '2');
   assert.equal(await app.reply(id, deadline()), undefined);
@@ -106,6 +119,20 @@ test('Slack ignores unrelated DMs and accepts the first matching answer once', a
   assert.equal(calls[2].options.method, 'GET');
   assert.deepEqual(calls[2].data, { channel: dm.id, oldest: ts, limit: '15' });
   assert.deepEqual(calls[3].data, { ...calls[2].data, ts });
+});
+
+test('Slack accepts either reply path independently and reports a total outage', async () => {
+  const failed = () => { throw new Error('unavailable'); };
+  for (const threaded of [false, true]) {
+    const { app } = fixture({
+      'conversations.history': threaded ? failed : (_, code) => ok({ messages: [message(code + ' Dark')] }),
+      'conversations.replies': threaded ? () => ok({ messages: [message('Dark', { thread_ts: ts })] }) : failed,
+    });
+    assert.equal(await app.reply(await app.send('Question?', true), deadline()), 'Dark');
+  }
+  const { app } = fixture({ 'conversations.history': failed, 'conversations.replies': failed });
+  const id = await app.send('Question?', true);
+  await assert.rejects(app.reply(id, deadline()), /reach Slack/);
 });
 
 test('Slack accepts plain text or a matching code only in the exact prompt thread', async () => {
