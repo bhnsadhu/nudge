@@ -1,19 +1,20 @@
 import { randomBytes } from 'node:crypto';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 export const challenge = () => randomBytes(18).toString('base64url');
 
 export function telegram(token, request = fetch) {
   if (!/^\d{5,16}:[\w-]{25,100}$/.test(token)) throw new Error('Check the token from BotFather.');
   return async function call(method, body = {}, timeout = 6000) {
-    let result;
+    let response, result;
     try {
-      const response = await request(`https://api.telegram.org/bot${token}/${method}`, {
+      response = await request(`https://api.telegram.org/bot${token}/${method}`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, redirect: 'error',
         body: JSON.stringify(body), signal: AbortSignal.timeout(timeout),
       });
-      result = await response.json();
+      result = await response.json().catch(() => null);
     } catch {
-      throw new Error('Could not reach Telegram. Check the connection and try again.');
+      throw Object.assign(new Error('Could not reach Telegram. Check the connection and try again.'), { retryAfter: 2000 });
     }
     if (result?.ok) return result.result;
     const errors = {
@@ -22,16 +23,22 @@ export function telegram(token, request = fetch) {
       409: 'Another service is using this bot. Create a dedicated bot for Nudge.',
       429: 'Telegram is rate limiting this bot. Try again later.',
     };
-    throw new Error(errors[result?.error_code] || 'Telegram rejected the request. Check your bot and retry.');
+    const status = result?.error_code ?? response.status;
+    const error = new Error(errors[status] || 'Telegram rejected the request. Check your bot and retry.');
+    if (status === 429) {
+      const seconds = result?.parameters?.retry_after;
+      error.retryAfter = Number.isSafeInteger(seconds) && seconds > 0 ? seconds * 1000 : 5000;
+    } else if (status === 408 || status >= 500 || (!result && response.ok)) error.retryAfter = 2000;
+    throw error;
   };
 }
 
 export function inbox(call) {
   let offset;
-  return async function poll(seconds) {
+  return async function poll(seconds, deadline = Infinity) {
     const updates = await call('getUpdates', {
       offset, timeout: seconds, allowed_updates: ['message', 'callback_query'],
-    }, seconds * 1000 + 4000);
+    }, Math.max(1, Math.min(deadline - Date.now(), seconds * 1000 + 4000)));
     if (updates.length) offset = updates.at(-1).update_id + 1;
     return updates;
   };
@@ -49,10 +56,19 @@ export async function beginPairing(token, call = telegram(token)) {
   const code = challenge();
   const poll = inbox(call);
   const expires = Date.now() + 300_000;
+  let retryAt = 0;
   return {
     url: `https://t.me/${user.username}?start=${code}`,
     async check() {
-      const updates = await poll(3);
+      if (Date.now() >= expires) throw new Error('Pairing expired. Start again for a fresh code.');
+      if (Date.now() < retryAt) return null;
+      let updates;
+      try { updates = await poll(3, expires); }
+      catch (error) {
+        if (!error.retryAfter || Date.now() + error.retryAfter >= expires) throw error;
+        retryAt = Date.now() + error.retryAfter;
+        return null;
+      }
       if (Date.now() >= expires) throw new Error('Pairing expired. Start again for a fresh code.');
       for (const { message } of updates) {
         if (message?.text === '/start ' + code && privateSender(message.chat, message.from) && !message.forward_origin) {
@@ -111,7 +127,17 @@ export async function askPhone(call, chatId, prompt, seconds, active = () => tru
     let reply;
     try {
       while (!reply && active() && Date.now() < deadline) {
-        const updates = await poll(Math.min(8, Math.ceil((deadline - Date.now()) / 1000)));
+        let updates;
+        try {
+          updates = await poll(Math.min(8, Math.ceil((deadline - Date.now()) / 1000)), deadline);
+        } catch (error) {
+          if (!active() || Date.now() >= deadline) break;
+          if (!error.retryAfter) throw error;
+          const resume = Date.now() + error.retryAfter;
+          if (resume >= deadline) break;
+          while (Date.now() < resume && active()) await sleep(Math.min(1000, resume - Date.now()));
+          continue;
+        }
         if (Date.now() >= deadline || !active()) break;
         for (const update of updates) {
           reply = readReply(update, chatId, message_id, nonce, question.choices);

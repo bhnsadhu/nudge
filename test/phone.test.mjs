@@ -63,6 +63,65 @@ test('transport errors never echo bot credentials or server error text', async (
   await assert.rejects(busy('getUpdates'), e => !e.message.includes(token) && /Another service/.test(e.message));
 });
 
+test('Telegram recovers a dropped poll without repeating a write or losing its offset', async () => {
+  const methods = [], offsets = [];
+  const call = telegram(token, async (url, options) => {
+    const method = url.split('/').at(-1);
+    methods.push(method);
+    const ok = result => Response.json({ ok: true, result });
+    if (method === 'sendMessage') return ok({ message_id: 7 });
+    if (method === 'editMessageText') return ok(true);
+    offsets.push(JSON.parse(options.body).offset);
+    if (offsets.length === 1) return ok([{ update_id: 31 }]);
+    if (offsets.length === 2) throw new Error('offline');
+    return ok([{ update_id: 32, message: { chat, from, text: 'Dark', reply_to_message: { message_id: 7 } } }]);
+  });
+  assert.equal(await askPhone(call, chatId, customPrompt('Theme?'), 5), 'Dark');
+  assert.deepEqual(offsets, [undefined, 32, 32]);
+  assert.deepEqual(methods, ['sendMessage', 'getUpdates', 'getUpdates', 'getUpdates', 'editMessageText']);
+});
+
+test('Telegram bounds retries by disconnect and deadline, and never resends a failed post', async () => {
+  for (const mode of ['disconnected', 'limited', 'post']) {
+    let active = true;
+    const methods = [];
+    const call = telegram(token, async url => {
+      const method = url.split('/').at(-1);
+      methods.push(method);
+      if (mode === 'post') return new Response('offline', { status: 503 });
+      if (method === 'sendMessage') return Response.json({ ok: true, result: { message_id: 7 } });
+      if (method === 'editMessageText') return Response.json({ ok: true, result: true });
+      active = mode !== 'disconnected';
+      if (!active) throw new Error('offline');
+      return Response.json({ ok: false, error_code: 429, parameters: { retry_after: 90 } });
+    });
+    const result = askPhone(call, chatId, customPrompt('Theme?'), 10, () => active);
+    if (mode === 'post') await assert.rejects(result, /Telegram/);
+    else assert.equal(await result, undefined);
+    assert.deepEqual(methods, mode === 'post' ? ['sendMessage'] : ['sendMessage', 'getUpdates', 'editMessageText']);
+  }
+});
+
+test('Telegram pairing respects retry_after without starting an extra long poll', async t => {
+  let now = 0, reads = 0, code;
+  t.mock.method(Date, 'now', () => now);
+  const call = telegram(token, async url => {
+    const ok = result => Response.json({ ok: true, result });
+    if (url.endsWith('/getMe')) return ok(bot);
+    if (url.endsWith('/getWebhookInfo')) return ok({ url: '' });
+    if (++reads === 1) return Response.json({ ok: false, error_code: 429, parameters: { retry_after: 9 } });
+    return ok([{ update_id: 1, message: { chat, from, text: '/start ' + code } }]);
+  });
+  const pair = await beginPairing(token, call);
+  code = new URL(pair.url).searchParams.get('start');
+  assert.equal(await pair.check(), null);
+  now = 8999;
+  assert.equal(await pair.check(), null);
+  assert.equal(reads, 1);
+  now = 9000;
+  assert.equal((await pair.check()).chatId, chatId);
+});
+
 // Drive the real reply parser with the IDs and random callback data Nudge just sent.
 function phone(...steps) {
   const sent = [], edited = [], acknowledged = [], offsets = [];

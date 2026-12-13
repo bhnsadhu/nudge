@@ -41,7 +41,14 @@ export function slack(phone, request = fetch) {
       });
       if (response.status !== 429) result = await response.json();
     } catch {
-      throw new Error('Cannot reach Slack. Check your connection and retry.');
+      if (response?.status >= 400 && response.status < 500 && response.status !== 408) {
+        throw new Error('Slack rejected the request. Check your bot token and app installation.');
+      }
+      throw Object.assign(new Error('Cannot reach Slack. Check your connection and retry.'), { retryAfter: 2000 });
+    }
+    if (response.status === 408 || response.status >= 500 ||
+        ['internal_error', 'fatal_error', 'request_timeout'].includes(result?.error)) {
+      throw Object.assign(new Error('Slack is temporarily unavailable. Try again later.'), { retryAfter: 2000 });
     }
     if (response.status === 429 || result?.error === 'ratelimited') {
       const seconds = Number(response.headers?.get('retry-after'));
@@ -109,7 +116,7 @@ export function slack(phone, request = fetch) {
         return fresh;
       } catch (error) {
         if (!open()) return [];
-        feed.retryAt = Date.now() + (error.retryAfter ?? 10_000);
+        feed.retryAt = error.retryAfter ? Date.now() + error.retryAfter : Infinity;
         if (!error.retryAfter) throw error;
         return [];
       }

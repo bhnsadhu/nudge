@@ -125,3 +125,30 @@ test('network and authentication errors exclude tokens and remote response text'
   const unauthorized = fixture(() => ({ status: 401, json: async () => ({ message: phone.token }) }));
   await assert.rejects(unauthorized.api.verify(), /^Error: Discord rejected the bot token\.$/);
 });
+
+test('Discord resumes a failed history read with the same cursor and never reposts', async () => {
+  const { api, calls } = fixture(info, posted, () => { throw new Error('offline'); },
+    [{ ...answer, id: String(BigInt(question) + 1n), content: 'Dark' }]);
+  const id = await api.send('Ready?', true);
+  assert.equal(await api.reply(id, Date.now() + 5000), 'Dark');
+  assert.equal(calls[2].url, calls[3].url);
+  assert.deepEqual(calls.map(c => c.method), ['GET', 'POST', 'GET', 'GET']);
+  const failure = fixture(info, () => ({ status: 503 }));
+  await assert.rejects(failure.api.send('Ready?', true), /unavailable/);
+  assert.equal(failure.calls.length, 2);
+});
+
+test('Discord stops retrying unavailable reads on disconnect, expiry or revoked permissions', async () => {
+  for (const mode of ['expired', 'disconnected', 'revoked']) {
+    let active = true;
+    const { api, calls } = fixture(info, posted, () => {
+      active = mode !== 'disconnected';
+      return { status: mode === 'revoked' ? 403 : 503 };
+    });
+    const id = await api.send('Ready?', true);
+    const reply = api.reply(id, Date.now() + (mode === 'expired' ? 500 : 5000), () => active);
+    if (mode === 'revoked') await assert.rejects(reply, /access/);
+    else assert.equal(await reply, undefined);
+    assert.equal(calls.length, 3);
+  }
+});

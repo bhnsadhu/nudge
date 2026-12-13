@@ -145,6 +145,20 @@ async function check(browser, url, home) {
       await page.click('#connect');
       await page.waitForSelector('#token-form');
       await layout(kind + ' form');
+      if (kind === 'slack') {
+        // Capture the actual manifest without touching the system clipboard.
+        await page.evaluate(() => {
+          Object.defineProperty(navigator, 'clipboard', {
+            configurable: true, value: { writeText: async value => { window.manifest = value; } },
+          });
+        });
+        await page.click('#manifest');
+        const manifest = JSON.parse(await page.evaluate(() => window.manifest));
+        assert.deepEqual(manifest.features.app_home, {
+          messages_tab_enabled: true, messages_tab_read_only_enabled: false,
+        });
+        assert.deepEqual(manifest.oauth_config.scopes.bot.sort(), ['chat:write', 'im:history', 'im:write']);
+      }
       for (const [name, value] of Object.entries(fields)) await page.fill('#' + name, value);
       await request('pair', () => page.click('#next'));
       if (kind === 'telegram') {

@@ -31,7 +31,10 @@ export function discord(phone, request = fetch) {
       });
       if (response.ok) return await response.json();
     } catch {
-      throw new Error('Cannot reach Discord. Check your connection and retry.');
+      throw Object.assign(new Error('Cannot reach Discord. Check your connection and retry.'), { retryAfter: 2000 });
+    }
+    if (response.status === 408 || response.status >= 500) {
+      throw Object.assign(new Error('Discord is temporarily unavailable. Try again later.'), { retryAfter: 2000 });
     }
     if (response?.status === 429) {
       const delay = Number(response.headers?.get('Retry-After'));

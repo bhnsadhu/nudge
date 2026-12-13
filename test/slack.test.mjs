@@ -121,7 +121,7 @@ test('Slack ignores unrelated DMs and accepts the first matching answer once', a
   assert.deepEqual(calls[3].data, { ...calls[2].data, ts });
 });
 
-test('Slack accepts either reply path independently and reports a total outage', async () => {
+test('Slack accepts either reply path independently and stops on revoked access', async () => {
   const failed = () => { throw new Error('unavailable'); };
   for (const threaded of [false, true]) {
     const { app } = fixture({
@@ -130,9 +130,33 @@ test('Slack accepts either reply path independently and reports a total outage',
     });
     assert.equal(await app.reply(await app.send('Question?', true), deadline()), 'Dark');
   }
-  const { app } = fixture({ 'conversations.history': failed, 'conversations.replies': failed });
+  const revoked = () => Response.json({ ok: false, error: 'invalid_auth' });
+  const { app } = fixture({ 'conversations.history': revoked, 'conversations.replies': revoked });
   const id = await app.send('Question?', true);
-  await assert.rejects(app.reply(id, deadline()), /reach Slack/);
+  await assert.rejects(app.reply(id, deadline()), /rejected/);
+});
+
+test('Slack resumes both feeds after a temporary outage without reposting', async () => {
+  let attempts = 0;
+  const { app, calls } = fixture({
+    'conversations.history': () => { throw new Error('offline'); },
+    'conversations.replies': () => ++attempts === 1 ? Response.json({}, { status: 503 }) :
+      ok({ messages: [message('Dark', { thread_ts: ts })] }),
+  });
+  assert.equal(await app.reply(await app.send('Question?', true), Date.now() + 5000), 'Dark');
+  assert.equal(calls.filter(c => c.method === 'chat.postMessage').length, 1);
+  assert.deepEqual(calls[3].data, calls[5].data);
+});
+
+test('Slack does not retry reads past the deadline or after disconnect', async () => {
+  for (const disconnect of [true, false]) {
+    let active = true;
+    const failed = () => { active = !disconnect; throw new Error('offline'); };
+    const { app, calls } = fixture({ 'conversations.history': failed, 'conversations.replies': failed });
+    const id = await app.send('Question?', true);
+    assert.equal(await app.reply(id, Date.now() + (disconnect ? 5000 : 1000), () => active), undefined);
+    assert.equal(calls.length, 4);
+  }
 });
 
 test('Slack accepts plain text or a matching code only in the exact prompt thread', async () => {

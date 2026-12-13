@@ -195,7 +195,7 @@ el('manifest').onclick = async () => {
   const manifest = {
     display_information: { name: 'Nudge' },
     features: { bot_user: { display_name: 'Nudge' },
-      app_home: { messages_tab_enabled: true, messages_tab_read_only: false } },
+      app_home: { messages_tab_enabled: true, messages_tab_read_only_enabled: false } },
     oauth_config: { scopes: { bot: ['im:write', 'im:history', 'chat:write'] } },
   };
   try {
