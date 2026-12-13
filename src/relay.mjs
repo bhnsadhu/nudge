@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
+import { promisify, isDeepStrictEqual } from 'node:util';
 import { load, takeInbox } from './state.mjs';
-import { askPhone, send, telegram } from './telegram.mjs';
+import { askChannel, channelFor, kindOf } from './channels.mjs';
 
 const run = promisify(execFile);
 
@@ -28,26 +28,30 @@ export async function notifyDesktop(title) {
   }
 }
 
-export async function route(prompt, { home, call, notify = notifyDesktop } = {}) {
+export async function route(prompt, { home, notify = notifyDesktop, ...options } = {}) {
   const { desktop, mode, wait, phone } = load(home);
   const local = desktop ? notify(prompt.title).catch(() => {}) : null;
   if (!phone) return local;
-  call ??= telegram(phone.token);
+  const channel = channelFor(phone, options);
+  const reminder = prompt.title + '. Check your laptop to continue.';
   const release = mode === 'reply' && prompt.questions && takeInbox(home);
   if (!release) {
-    await send(call, phone.chatId, prompt.title + '. Check your laptop to continue.');
+    await channel.send(reminder);
     await local;
     return;
   }
   const active = () => {
     const settings = load(home);
-    return settings.mode === 'reply' && settings.phone?.token === phone.token &&
-      settings.phone.chatId === phone.chatId;
+    return settings.mode === 'reply' && isDeepStrictEqual(settings.phone, phone);
   };
   try {
-    const result = await askPhone(call, phone.chatId, prompt, wait, active);
+    const result = await askChannel(channel, prompt, wait, active);
     await local;
     return active() ? result : undefined;
+  } catch (error) {
+    // A process can have permission to send Messages but lack access to replies.
+    if (kindOf(phone) === 'imessage' && active()) await channel.send(reminder).catch(() => {});
+    throw error;
   } finally {
     release();
   }

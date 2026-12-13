@@ -4,6 +4,7 @@ import {
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
 import { homedir } from 'node:os';
+import { validPhone } from './channels.mjs';
 
 export const defaults = { desktop: true, mode: 'remind', wait: 180, phone: null };
 export const settingsDir = (home = homedir()) => join(home, '.config', 'psst');
@@ -27,10 +28,9 @@ function writePrivate(dir, name, data) {
 
 export function validate({ desktop, mode, wait, phone }) {
   if (typeof desktop !== 'boolean' || !['reply', 'remind'].includes(mode) ||
-      ![60, 180, 300].includes(wait) || (phone !== null && (
-        !Number.isSafeInteger(phone?.chatId) || phone.chatId <= 0 ||
-        typeof phone?.token !== 'string' || !/^[a-zA-Z0-9_]{5,32}$/.test(phone?.username)
-      ))) throw new Error('Invalid Psst settings.');
+      ![60, 180, 300].includes(wait) || (phone !== null && !validPhone(phone))) {
+    throw new Error('Invalid Psst settings.');
+  }
   return { desktop, mode, wait, phone };
 }
 
@@ -56,12 +56,13 @@ export function save(settings, home) {
 // npx may evict its cache. Keep the dependency-free hook code in a stable user-owned location.
 export function installRuntime(home = homedir()) {
   const dir = join(home, '.local', 'share', 'psst', 'src');
-  for (const file of ['prompts.mjs', 'telegram.mjs', 'state.mjs', 'relay.mjs', 'hook.mjs']) {
+  for (const file of ['prompts.mjs', 'telegram.mjs', 'discord.mjs', 'slack.mjs', 'imessage.mjs',
+    'channels.mjs', 'state.mjs', 'relay.mjs', 'hook.mjs']) {
     writePrivate(dir, file, readFileSync(new URL('./' + file, import.meta.url)));
   }
 }
 
-// Telegram supports one poller per bot. Concurrent prompts get an immediate laptop reminder.
+// Only one question can occupy the inbox. Other sessions send reminders.
 export function takeInbox(home) {
   const dir = settingsDir(home);
   privateDir(dir);

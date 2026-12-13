@@ -4,11 +4,11 @@ import { configureTool, inspectTools } from './install.mjs';
 import { customPrompt } from './prompts.mjs';
 import { notifyDesktop, route } from './relay.mjs';
 import { installRuntime, load } from './state.mjs';
-import { send, telegram } from './telegram.mjs';
+import { channelFor, kindOf, names } from './channels.mjs';
 
 const help = `Psst · Answer a waiting terminal from your phone
 
-  psst [setup] [--no-open]       Open local settings and pair Telegram
+  psst [setup] [--no-open]       Pair iMessage, Slack, Discord or Telegram
   psst status                    Show hooks and notification settings
   psst enable [claude|codex|all] Install user-level hooks (default all)
   psst disable [claude|codex|all] Remove Psst hooks (default all)
@@ -36,7 +36,7 @@ function status() {
     console.log(tool, installed ? 'hooks installed' : detected ? 'hooks off' : 'config not found');
   }
   console.log('Desktop', desktop ? 'on' : 'off');
-  console.log('Telegram', !phone ? 'unpaired' : mode === 'reply' ? `replies on (${wait}s)` : 'reminders only');
+  console.log(phone ? names[kindOf(phone)] : 'Phone', !phone ? 'unpaired' : mode === 'reply' ? `replies on (${wait}s)` : 'reminders only');
 }
 
 function configure(target = 'all', enabled) {
@@ -61,8 +61,8 @@ async function testDelivery({ desktop, phone }) {
     }
   }
   if (phone) {
-    await send(telegram(phone.token), phone.chatId, 'Psst test. Your phone can receive reminders.');
-    console.log('Telegram accepted the test message.');
+    await channelFor(phone).send('Psst test. Your phone can receive reminders.');
+    console.log(names[kindOf(phone)] + ' accepted the test message. Check your phone for delivery.');
   }
 }
 
@@ -85,7 +85,7 @@ async function main([command = 'setup', arg, ...extra]) {
   if (command === 'ask') {
     const prompt = customPrompt(arg);
     const { mode, phone } = load();
-    if (!phone || mode !== 'reply') throw new Error('Pair Telegram and enable phone replies in psst setup.');
+    if (!phone || mode !== 'reply') throw new Error('Pair iMessage, Slack, Discord or Telegram and enable phone replies in psst setup.');
     const answer = await route(prompt);
     if (!answer) throw new Error('No phone answer. Continue on your laptop.');
     process.stdout.write(answer + '\n');
