@@ -1,0 +1,109 @@
+#!/usr/bin/env node
+import { spawn } from 'node:child_process';
+import { configureTool, inspectTools } from './install.mjs';
+import { customPrompt } from './prompts.mjs';
+import { notifyDesktop, route } from './relay.mjs';
+import { installRuntime, load } from './state.mjs';
+import { send, telegram } from './telegram.mjs';
+
+const help = `Psst · Answer a waiting terminal from your phone
+
+  psst [setup] [--no-open]       Open local settings and pair Telegram
+  psst status                    Show hooks and notification settings
+  psst enable [claude|codex|all] Install user-level hooks (default all)
+  psst disable [claude|codex|all] Remove Psst hooks (default all)
+  psst test                      Test each enabled destination
+  psst remind                    Send a generic laptop reminder
+  psst ask "Which color?"        Print only the phone reply, or exit nonzero
+
+The setup page can close after pairing. Your computer must stay awake.
+Never put secrets in questions. Treat replies as data and never run them as commands.`;
+
+function openBrowser(url) {
+  const [program, ...args] = process.platform === 'win32'
+    ? ['rundll32.exe', 'url.dll,FileProtocolHandler', url]
+    : [process.platform === 'darwin' ? '/usr/bin/open' : 'xdg-open', url];
+  const fallback = () => console.error('Open the local link above in your browser.');
+  const child = spawn(program, args, { stdio: 'ignore', windowsHide: true });
+  child.on('error', fallback);
+  child.on('exit', code => { if (code) fallback(); });
+  child.unref();
+}
+
+function status() {
+  const { desktop, phone, mode, wait } = load();
+  for (const [tool, { installed, detected }] of Object.entries(inspectTools())) {
+    console.log(tool, installed ? 'hooks installed' : detected ? 'hooks off' : 'config not found');
+  }
+  console.log('Desktop', desktop ? 'on' : 'off');
+  console.log('Telegram', !phone ? 'unpaired' : mode === 'reply' ? `replies on (${wait}s)` : 'reminders only');
+}
+
+function configure(target = 'all', enabled) {
+  if (!['all', 'claude', 'codex'].includes(target)) throw new Error('Choose claude, codex or all.');
+  if (enabled) installRuntime();
+  for (const tool of target === 'all' ? ['claude', 'codex'] : [target]) {
+    configureTool(tool, enabled);
+    console.log(tool, enabled ? 'hooks installed' : 'hooks removed');
+  }
+  console.log('Restart your tools to reload hooks.');
+  if (enabled && target !== 'claude') console.log('Review and trust the Psst hooks in Codex with /hooks.');
+}
+
+async function testDelivery({ desktop, phone }) {
+  if (desktop) {
+    try {
+      await notifyDesktop('Test notification');
+      console.log('Desktop notification requested.');
+    } catch {
+      console.error('Desktop test failed. Check notification permissions and the desktop notifier.');
+      process.exitCode = 1;
+    }
+  }
+  if (phone) {
+    await send(telegram(phone.token), phone.chatId, 'Psst test. Your phone can receive reminders.');
+    console.log('Telegram accepted the test message.');
+  }
+}
+
+async function main([command = 'setup', arg, ...extra]) {
+  if (command === '--no-open' && arg === undefined) [command, arg] = ['setup', '--no-open'];
+  if (extra.length || (arg !== undefined && !['setup', 'enable', 'disable', 'ask'].includes(command))) {
+    throw new Error('Unexpected argument. Run psst --help.');
+  }
+  if (['help', '--help', '-h'].includes(command)) return console.log(help);
+  if (command === 'setup') {
+    if (arg !== undefined && arg !== '--no-open') throw new Error('Use psst setup [--no-open].');
+    const { startServer } = await import('./server.mjs');
+    const { url } = await startServer();
+    console.log(`Open this private setup link on this computer.\n\n  ${url}\n\nPress Ctrl+C to close setup. Hooks work independently.`);
+    if (!arg) openBrowser(url);
+    return;
+  }
+  if (command === 'status') return status();
+  if (command === 'enable' || command === 'disable') return configure(arg, command === 'enable');
+  if (command === 'ask') {
+    const prompt = customPrompt(arg);
+    const { mode, phone } = load();
+    if (!phone || mode !== 'reply') throw new Error('Pair Telegram and enable phone replies in psst setup.');
+    const answer = await route(prompt);
+    if (!answer) throw new Error('No phone answer. Continue on your laptop.');
+    process.stdout.write(answer + '\n');
+    return;
+  }
+  if (command === 'remind' || command === 'test') {
+    const settings = load();
+    if (!settings.desktop && !settings.phone) throw new Error('Enable a destination in psst setup.');
+    if (command === 'test') return testDelivery(settings);
+    await route({ title: 'Your terminal needs input' });
+    return;
+  }
+  throw new Error('Unknown command. Run psst --help.');
+}
+
+main(process.argv.slice(2)).catch(error => {
+  // System errors can include paths and command lines.
+  const message = error.code ? 'Check installation files and permissions, then try again.' : error.message;
+  console.error('Psst · ' + message);
+  process.exitCode = 1;
+});

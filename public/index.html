@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="color-scheme" content="dark">
+  <title>Psst · Phone relay</title>
+  <link rel="icon" href="/mark.svg">
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <svg hidden xmlns="http://www.w3.org/2000/svg">
+    <symbol id="plane" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M1.7 10.6 21 3c1.4-.6 2 .2 1.7 1.6l-3.2 15.1c-.2 1.1-1 1.4-2.1.7l-6-4.5 6.9-7.3c.6-.7-.1-.8-.6-.4l-9.4 6.1-6.6-2.1c-1.2-.4-1.2-1.2 0-1.6Z"/></symbol>
+    <symbol id="monitor" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M12 17v4M8 21h8"/></symbol>
+    <symbol id="terminal" viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="18" rx="4"/><path d="m6 9 3 3-3 3m6 0h5"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap bar">
+      <div class="brand"><img src="/mark.svg" width="34" height="34" alt="">Psst</div>
+      <nav><button id="guide"><svg><use href="#book"/></svg>Setup guide</button>
+        <a href="https://github.com/bhnsadhu/auto" target="_blank" rel="noreferrer">GitHub <svg><use href="#arrow"/></svg></a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <h1>Phone relay</h1>
+        <p>Get a message when a tool pauses. Answer right in Telegram.</p>
+      </div>
+      <button class="outline" id="test" disabled><svg><use href="#plane"/></svg><span>Send test</span></button>
+    </div>
+    <div id="notice" role="status" hidden></div>
+    <div class="layout">
+      <div class="settings">
+        <section>
+          <h2>Destinations</h2>
+          <div class="group">
+            <div class="row">
+              <svg class="icon"><use href="#plane"/></svg>
+              <div><h3>Telegram</h3><p id="paired">Pair a free bot to get mobile alerts.</p></div>
+              <button id="connect" class="primary" disabled>Pair phone</button>
+            </div>
+            <label class="row">
+              <svg class="icon"><use href="#monitor"/></svg>
+              <span><strong>Desktop alerts</strong><small>Show a notification on this computer.</small></span>
+              <input disabled type="checkbox" role="switch" aria-label="Desktop alerts" id="desktop">
+            </label>
+          </div>
+        </section>
+        <section>
+          <h2>Tools</h2>
+          <div class="group">
+            <label class="row">
+              <svg class="icon" viewBox="0 0 24 24"><path d="M12 1v22M1 12h22M6 2l12 20M2 6l20 12M2 18 22 6M6 22 18 2" stroke-width="2.3"/></svg>
+              <span><strong>Claude Code</strong><small id="claude-status">Checking hooks…</small></span>
+              <input disabled type="checkbox" role="switch" aria-label="Claude Code" id="claude">
+            </label>
+            <label class="row">
+              <svg class="icon"><use href="#terminal"/></svg>
+              <span><strong>Codex</strong><small id="codex-status">Checking hooks…</small></span>
+              <input disabled type="checkbox" role="switch" aria-label="Codex" id="codex">
+            </label>
+          </div>
+          <p class="note" id="trust">These switches apply to all your local projects.</p>
+        </section>
+        <section>
+          <h2>Phone behavior</h2>
+          <div class="group">
+            <label class="row">
+              <span><strong>Answer on phone</strong><small id="behavior">Turn on to share question text and choices with Telegram.</small></span>
+              <input disabled type="checkbox" role="switch" aria-label="Answer on phone" id="reply">
+            </label>
+            <label class="row" id="time-row" hidden>
+              <span><strong>Time to reply</strong><small>After that, answer on your laptop.</small></span>
+              <select id="wait" aria-label="Time to reply">
+                <option value="60">1 minute</option><option value="180">3 minutes</option><option value="300">5 minutes</option>
+              </select>
+            </label>
+          </div>
+          <p class="note">Permissions and plan approvals stay on your laptop.</p>
+        </section>
+      </div>
+      <aside aria-label="Interactive notification preview">
+        <div class="demo-head">
+          <h2>Preview</h2>
+          <div class="tabs" aria-label="Preview type">
+            <button aria-pressed="true" id="question">Question</button>
+            <button aria-pressed="false" id="reminder">Reminder</button>
+          </div>
+        </div>
+        <div class="stage">
+          <div class="device">
+            <div class="screen">
+              <div class="status"><span>9:41</span><div></div><svg viewBox="0 0 46 12"><path d="M1 10V9m4 1V7m4 3V4m4 6V2m5 2q5-5 10 0m-8 3q3-3 6 0m-3 3h.1"/><rect x="33" y="2.5" width="11" height="7" rx="2"/><path d="M36 6h5" stroke-width="3"/></svg></div>
+              <div class="chat-bar">
+                <svg viewBox="0 0 24 24"><path d="m14 5-7 7 7 7"/></svg>
+                <div><strong>Psst</strong><small>bot</small></div>
+                <img src="/mark.svg" alt="" width="28" height="28">
+              </div>
+              <div class="chat">
+                <div class="day">Today</div>
+                <div id="demo" aria-live="polite"></div>
+              </div>
+              <div class="compose" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="m8 13 7-7a2 2 0 0 1 3 3L9 18a4 4 0 0 1-6-6L13 2a6 6 0 0 1 8 9L10 22"/></svg>
+                <span>Message</span><svg><use href="#plane"/></svg>
+              </div>
+              <div class="home"></div>
+            </div>
+          </div>
+          <p id="demo-note">Try a choice to see what happens.</p>
+        </div>
+      </aside>
+    </div>
+    <footer><svg><use href="#lock"/></svg>Setup runs locally. You can close this page after pairing.</footer>
+  </main>
+  <dialog id="pair">
+    <button class="close" aria-label="Close pairing"><svg><use href="#close"/></svg></button>
+    <h2>Pair your phone</h2>
+    <form id="token-form">
+      <p>Open <a href="https://t.me/BotFather" target="_blank" rel="noreferrer">@BotFather <svg><use href="#arrow"/></svg></a> in Telegram, send <code>/newbot</code> and pick a name and username. Use a new bot just for this computer.</p>
+      <label for="token">Bot token</label>
+      <input id="token" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste the token from BotFather" required>
+      <p class="note">Psst saves the token on this computer after pairing. Keep it private.</p>
+      <button class="primary" type="submit" id="next">Get pairing code</button>
+    </form>
+    <div id="scan" hidden>
+      <p>Scan this code with your phone, open Telegram and tap <b>Start</b>. Keep the code private. It expires in five minutes.</p>
+      <img width="204" height="204" id="qr" alt="One-time Telegram pairing code">
+      <a id="open-bot" rel="noreferrer" target="_blank">Open in Telegram <svg><use href="#arrow"/></svg></a>
+      <p class="note">Waiting for Start…</p>
+    </div>
+    <p role="alert" id="pair-error" hidden></p>
+  </dialog>
+  <dialog id="help">
+    <button class="close" aria-label="Close guide"><svg><use href="#close"/></svg></button>
+    <h2>Setup guide</h2>
+    <h3>Connect your phone</h3>
+    <p>Choose Pair phone and follow the steps in Telegram. By default, reminders include only the tool and what it needs. Turn on Answer on phone to share questions and choices with Telegram. Bot chats lack end-to-end encryption.</p>
+    <h3>Turn on your tools</h3>
+    <p>Enable each tool and restart it. In Codex, review the new commands in <code>/hooks</code> or Settings → Hooks. Confirm only the ones you trust. Hosted sessions may skip local hooks.</p>
+    <h3>Answer from anywhere</h3>
+    <p>Keep the laptop awake and online. Tap a choice or use Reply on the exact message. A second simultaneous request gets a reminder. You can always choose Answer on laptop.</p>
+    <p>Claude Code can fill a question directly. Codex receives your answer as feedback and may show “Blocked by hook.” The model decides how to continue.</p>
+    <h3>Other tools</h3>
+    <p>Run <code>psst remind</code> for an alert or <code>psst ask "Which theme?"</code> for a text reply in a script. Never run the reply as a command.</p>
+  </dialog>
+  <dialog id="disconnect">
+    <h2>Disconnect Telegram?</h2>
+    <p>This removes the bot token from this computer and stops phone replies. Existing messages stay in Telegram.</p>
+    <div class="actions"><button class="outline close">Cancel</button><button class="primary" id="remove">Disconnect</button></div>
+  </dialog>
+</body>
+</html>

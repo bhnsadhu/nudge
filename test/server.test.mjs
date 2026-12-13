@@ -1,0 +1,221 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { request } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { startServer } from '../src/server.mjs';
+import { load } from '../src/state.mjs';
+
+const token = '123456:' + 'z'.repeat(30);
+const username = 'PsstTestBot';
+const chat = { id: 1324567890, type: 'private' };
+const from = { id: chat.id, is_bot: false };
+const start = code => [{ update_id: 1, message: { text: '/start ' + code, chat, from } }];
+
+async function fixture(t) {
+  const home = mkdtempSync(join(tmpdir(), 'psst-server-'));
+  const notifications = [], sent = [], polls = [];
+  const connect = key => {
+    assert.equal(key, token);
+    return async (method, body) => {
+      switch (method) {
+        case 'getMe': return { is_bot: true, username };
+        case 'getWebhookInfo': return { url: '' };
+        case 'getUpdates': {
+          const poll = polls.shift();
+          assert.ok(poll, 'Unexpected poll');
+          return poll();
+        }
+        case 'sendMessage':
+          sent.push(body);
+          return { message_id: sent.length };
+        case 'editMessageText': return true;
+        default: assert.fail('Unexpected bot method ' + method);
+      }
+    };
+  };
+  const { url, server } = await startServer({
+    home, connect, notify: async title => notifications.push(title),
+  });
+  t.after(async () => {
+    await new Promise(resolve => server.close(resolve));
+    rmSync(home, { recursive: true, force: true });
+  });
+
+  const { origin, hash } = new URL(url);
+  assert.equal(server.address().address, '127.0.0.1');
+  assert.equal(origin, 'http://127.0.0.1:' + server.address().port);
+  const key = hash.slice(1);
+  assert.match(key, /^[\w-]{24}$/);
+  const auth = { origin, 'x-psst': key, 'content-type': 'application/json' };
+  // Use the raw HTTP client so Host, Origin and missing headers reach the server as written.
+  function http(path, { headers = {}, body, method = body === undefined ? 'GET' : 'POST' } = {}) {
+    return new Promise((resolve, reject) => {
+      const req = request(origin + path, { method, headers, agent: false }, res => {
+        let text = '';
+        res.setEncoding('utf8');
+        res.on('data', chunk => { text += chunk; });
+        res.on('error', reject);
+        res.on('end', () => resolve({ code: res.statusCode, headers: res.headers, text }));
+      });
+      req.on('error', reject);
+      req.setTimeout(3000, () => req.destroy(new Error('Setup server did not respond')));
+      req.end(body);
+    });
+  }
+  async function api(action, data = {}, expected = 200) {
+    const { code, text, headers } = await http('/api/' + action, {
+      headers: auth, body: JSON.stringify(data),
+    });
+    for (const secret of [token, String(chat.id), key]) {
+      assert.ok(!text.includes(secret), 'Response exposed private data on ' + action);
+    }
+    assert.equal(code, expected, action);
+    assert.equal(headers['cache-control'], 'no-store');
+    assert.match(headers['content-type'], /^application\/json/);
+    const response = JSON.parse(text);
+    if (code >= 400) assert.ok(response.error);
+    return response;
+  }
+  return { home, http, api, auth, notifications, sent, polls };
+}
+
+// Hold a simulated Telegram long poll open while another setup request runs.
+async function duringPoll(polls, request, updates, action) {
+  let entered, release;
+  const started = new Promise(resolve => { entered = resolve; });
+  const waiting = new Promise(resolve => { release = resolve; });
+  polls.push(() => {
+    entered();
+    return waiting;
+  });
+  const response = request();
+  try {
+    await Promise.race([started, response.then(() => assert.fail('Request did not poll'))]);
+    await action();
+  } finally {
+    release(updates);
+  }
+  return response;
+}
+
+test('setup serves only local assets and requires the setup fragment, origin and JSON for the API', async t => {
+  const { http, auth } = await fixture(t);
+  const page = await http('/');
+  assert.equal(page.code, 200);
+  assert.ok(!page.text.includes(auth['x-psst']));
+  assert.match(page.headers['content-security-policy'], /frame-ancestors 'none'/);
+  assert.equal(page.headers['referrer-policy'], 'no-referrer');
+  assert.equal(page.headers['x-content-type-options'], 'nosniff');
+  assert.match(page.headers['x-robots-tag'], /noindex/);
+  for (const asset of ['/style.css', '/app.js', '/mark.svg', '/public.woff2']) {
+    assert.equal((await http(asset)).code, 200);
+  }
+  const crawler = { headers: { 'user-agent': 'Test gPtBoT/1.0' } };
+  assert.equal((await http('/', crawler)).code, 403);
+  assert.match((await http('/robots.txt', crawler)).text, /Disallow: \/\?\*/);
+  assert.equal((await http('/?x=1')).code, 404);
+  assert.equal((await http('/src/state.mjs')).code, 404);
+  assert.equal((await http('/api/status')).code, 404);
+  for (const override of [
+    { host: 'other.invalid' }, { origin: 'https://other.invalid' },
+    { 'x-psst': 'wrong' }, { 'content-type': 'text/plain' }, crawler.headers,
+  ]) {
+    const response = await http('/api/status', { headers: { ...auth, ...override }, body: '{}' });
+    assert.equal(response.code, 403);
+  }
+  assert.equal((await http('/api/status', { body: '{}' })).code, 403);
+  assert.equal((await http('/api/status?x=1', { headers: auth, body: '{}' })).code, 404);
+});
+
+test('malformed, oversized and invalid settings requests leave existing preferences intact', async t => {
+  const { http, auth, api, home, notifications } = await fixture(t);
+  const initial = await api('status');
+  assert.deepEqual(initial, {
+    desktop: true, mode: 'remind', wait: 180, username: null,
+    tools: { claude: { detected: false, installed: false }, codex: { detected: false, installed: false } },
+  });
+  await api('test');
+  assert.equal(notifications.length, 1);
+  const settings = { desktop: false, mode: 'remind', wait: 60 };
+  await api('settings', { ...settings, phone: { token, username, chatId: chat.id } });
+  await api('test', {}, 400);
+  for (const body of ['{', '[]', 'null', 'false']) {
+    assert.equal((await http('/api/settings', { headers: auth, body })).code, 400);
+  }
+  await api('settings', { extra: 'x'.repeat(4097) }, 413);
+  await api('unknown', {}, 400);
+  for (const override of [{ desktop: 1 }, { mode: 'always' }, { wait: 61 }, { wait: '60' }]) {
+    await api('settings', { ...settings, ...override }, 400);
+  }
+  assert.deepEqual(load(home), { ...settings, phone: null });
+  assert.deepEqual(await api('status'), { ...initial, ...settings });
+});
+
+test('enabling and disabling tools through setup installs a usable runtime in the selected home', async t => {
+  const { api, home } = await fixture(t);
+  await api('tool', { tool: 'other', enabled: true }, 400);
+  await api('tool', { tool: 'claude', enabled: 'yes' }, 400);
+  for (const [tool, file] of [['claude', 'settings.json'], ['codex', 'hooks.json']]) {
+    const status = await api('tool', { tool, enabled: true });
+    assert.deepEqual(status.tools[tool], { detected: true, installed: true });
+    const runtime = join(home, '.local', 'share', 'psst', 'src', 'hook.mjs');
+    const config = JSON.parse(readFileSync(join(home, '.' + tool, file), 'utf8'));
+    assert.ok(config.hooks.PermissionRequest[0].hooks[0].command.includes(runtime));
+    assert.equal(readFileSync(runtime, 'utf8'), readFileSync(new URL('../src/hook.mjs', import.meta.url), 'utf8'));
+  }
+  const status = await api('tool', { tool: 'claude', enabled: false });
+  assert.equal(status.tools.claude.installed, false);
+  assert.equal(status.tools.codex.installed, true);
+});
+
+test('pairing, reminders, replies and disconnect keep bot credentials out of the browser', async t => {
+  const { api, polls, sent, home } = await fixture(t);
+  await api('check', {}, 400);
+  await api('pair', { token: null }, 400);
+  const { url, qr } = await api('pair', { token: ' ' + token + ' ' });
+  const link = new URL(url);
+  assert.equal(link.origin + link.pathname, 'https://t.me/' + username);
+  const code = link.searchParams.get('start');
+  assert.match(code, /^[\w-]{24}$/);
+  assert.match(qr, /^data:image\/svg\+xml;base64,/);
+  const svg = Buffer.from(qr.split(',')[1], 'base64').toString();
+  assert.match(svg, /<svg\b/);
+  assert.ok(!svg.includes(token));
+  polls.push(() => start('wrong'), () => start(code));
+  assert.equal((await api('check')).username, null);
+  assert.equal(load(home).phone, null);
+  assert.equal((await api('check')).username, username);
+  assert.deepEqual(load(home).phone, { username, token, chatId: chat.id });
+  await api('check', {}, 400);
+  await api('pair', { token }, 400);
+  assert.match((await api('test')).message, /reminder/i);
+  assert.equal(sent[0].chat_id, chat.id);
+  assert.equal(sent[0].reply_markup, undefined);
+  const status = await api('settings', { desktop: false, mode: 'reply', wait: 300 });
+  assert.equal(status.username, username);
+  const reply = [{ update_id: 2, message: {
+    chat, from, reply_to_message: { message_id: 2 }, text: 'Dark',
+  } }];
+  const result = await duringPoll(polls, () => api('test'), reply, () => api('test', {}, 400));
+  assert.match(result.message, /^Phone reply received/);
+  assert.ok(sent[1].reply_markup.inline_keyboard.length > 1);
+  assert.deepEqual(await api('disconnect'), { ...status, username: null, mode: 'remind' });
+  assert.equal(load(home).phone, null);
+  await api('test', {}, 400);
+  assert.equal(sent.length, 2);
+});
+
+test('cancel during an active check invalidates the pending phone even if its reply arrives later', async t => {
+  const { api, polls, home } = await fixture(t);
+  const { url } = await api('pair', { token });
+  const updates = start(new URL(url).searchParams.get('start'));
+  const result = await duringPoll(polls, () => api('check'), updates, async () => {
+    await api('check', {}, 400);
+    await api('cancel');
+  });
+  assert.equal(result.username, null);
+  assert.equal(load(home).phone, null);
+  await api('check', {}, 400);
+});

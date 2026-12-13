@@ -1,0 +1,18 @@
+{
+  "name": "psst-relay",
+  "version": "0.1.0",
+  "description": "Answer a waiting terminal from your phone.",
+  "type": "module",
+  "bin": { "psst": "src/cli.mjs" },
+  "files": ["src", "public"],
+  "engines": { "node": ">=20.11" },
+  "repository": "github:bhnsadhu/auto",
+  "scripts": {
+    "start": "node src/cli.mjs",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@fontsource-variable/public-sans": "5.3.1",
+    "uqr": "0.1.3"
+  }
+}

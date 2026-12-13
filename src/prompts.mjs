@@ -72,7 +72,7 @@ export function promptFor(tool, event) {
       hookEventName: 'PermissionRequest',
       decision: { behavior: 'allow', updatedInput: { ...input, answers } },
     } : {
-      // Codex cannot populate a native form. Return the reply as feedback on the intercepted call.
+      // This hook cannot populate a native form. Return the reply as feedback on the intercepted call.
       hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: feedback(answers),
     },
   });
